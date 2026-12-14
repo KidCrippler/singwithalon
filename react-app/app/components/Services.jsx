@@ -101,6 +101,9 @@ function Services() {
                 שירים עם מילים מותאמות אישית
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
+                אפשרות להפקת וידאו קליפ (בשיתוף עם <a href="https://klipop.com" target="_blank" rel="noopener" className="text-primary hover:underline">klipop.com</a>)
+              </li>
+              <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
                 מחירים מיוחדים ללקוחות מופעים
               </li>
             </ul>
