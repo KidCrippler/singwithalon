@@ -127,27 +127,6 @@ async function migrateSongsColumns(): Promise<void> {
   }
 }
 
-// Rewrite every playlists.song_ids to the object form { songId, keyOffset }.
-// Idempotent: parseSongIds normalizes both forms, so re-running is a no-op.
-async function migratePlaylistSongIds(): Promise<void> {
-  const result = await db.execute('SELECT id, song_ids FROM playlists');
-  let migrated = 0;
-  for (const row of result.rows) {
-    const { id, song_ids } = row as Record<string, unknown>;
-    const entries = parseSongIds(song_ids as string);
-    const normalized = JSON.stringify(entries);
-    if (normalized === (song_ids as string)) continue; // already object form
-    await db.execute({
-      sql: 'UPDATE playlists SET song_ids = ? WHERE id = ?',
-      args: [normalized, id as number],
-    });
-    migrated++;
-  }
-  if (migrated > 0) {
-    console.log(`  Migration: normalized song_ids on ${migrated} playlist(s) to object form`);
-  }
-}
-
 // Sync playlists from PLAYLISTS env var
 async function syncPlaylistsFromEnv(): Promise<void> {
   if (!config.playlists) return;
@@ -263,9 +242,6 @@ export async function initDatabase(): Promise<Client> {
 
   // Sync playlists from env var
   await syncPlaylistsFromEnv();
-
-  // Normalize any legacy numeric song_ids to the object form (idempotent)
-  await migratePlaylistSongIds();
 
   return db;
 }
