@@ -66,17 +66,16 @@ react-app/
 │   │   ├── VideoGallery.jsx, ContactForm.jsx, Navigation.jsx, Footer.jsx
 │   │   ├── VideoPage.jsx   # LEGACY (Vite era) — unused, imports uninstalled packages
 │   │   └── ui/             # Button.jsx, SectionHeader.jsx (shared primitives)
-│   ├── data/videos.js      # Video data for the /video/[videoId] pages only
+│   ├── data/videos.js      # Single source of video data (gallery + /video/[videoId] pages)
 │   ├── utils/assets.js     # Asset path helpers
 │   └── video/[videoId]/page.jsx  # Per-video static pages
-├── public/                 # assets/, CNAME, robots.txt, sitemap.xml, vite.svg
+├── public/                 # assets/, CNAME, robots.txt, sitemap.xml
 ├── tailwind.config.js      # important: true; custom colors/shadows/animations
 ├── next.config.js          # trailingSlash: true; headers() caches /assets/* for 1 week
 └── eslint.config.js        # flat config v9
 ```
 
-`public/vite.svg` is an unused Vite leftover. `public/CNAME` is likely a GitHub Pages
-leftover (unverified); Vercel doesn't use it.
+`public/CNAME` is likely a GitHub Pages leftover (unverified); Vercel doesn't use it.
 
 ## Components
 
@@ -87,10 +86,10 @@ directive, but it renders as a client component when imported from one). Video p
 
 ## Adding a Video
 
-Video data is duplicated — update all three:
-1. `app/data/videos.js` — drives the `/video/[videoId]` page
-2. `app/components/VideoGallery.jsx` — its own hardcoded `videos` array for the homepage gallery
-3. `public/sitemap.xml` — add a `<url>` entry for `/video/<id>`
+1. `app/data/videos.js` — add an entry. It gets a `/video/<id>` page automatically; include a
+   `gallery` object (`title`, `description`, `alt`, `ariaLabel`) to also show it in the homepage
+   gallery (`tadmit` has none because it plays in the Hero, whose URL is hardcoded in `Hero.jsx`).
+2. `public/sitemap.xml` — add a `<url>` entry for `/video/<id>`
 
 ## Deployment
 

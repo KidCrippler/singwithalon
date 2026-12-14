@@ -2,6 +2,7 @@
 import { SectionHeader } from './ui/SectionHeader';
 
 import { useState, useEffect, useRef } from 'react';
+import { getGalleryVideos } from '../data/videos';
 
 /**
  * VideoGallery component with Tailwind styling
@@ -15,63 +16,7 @@ function VideoGallery() {
   const videoRef = useRef(null);
   const modalRef = useRef(null);
 
-  const videos = [
-    {
-      poster: '/assets/rony_poster.webp',
-      alt: 'שירי רוק פופ',
-      width: 640,
-      height: 352,
-      src: 'https://pub-c512c10de2ad4c37a4e4998b005da1e8.r2.dev/rony.mp4',
-      duration: '1:11',
-      title: 'אנרגיה ישראלית',
-      description: '״רוני״ של גזוז - שמח ומשמח!',
-      ariaLabel: 'נגן וידאו - שירי רוק פופ'
-    },
-    {
-      poster: '/assets/jam_toren_poster.webp',
-      alt: 'ביצוע אקוסטי',
-      width: 640,
-      height: 304,
-      src: 'https://pub-c512c10de2ad4c37a4e4998b005da1e8.r2.dev/jam_toren.mp4',
-      duration: '1:37',
-      title: 'ביצוע אקוסטי',
-      description: 'לבן על לבן - מג׳מג׳ם ספונטנית עם דן תורן ז״ל',
-      ariaLabel: 'נגן וידאו - ביצוע אקוסטי'
-    },
-    {
-      poster: '/assets/borot_poster.webp',
-      alt: 'שירי ארץ ישראל',
-      width: 1280,
-      height: 720,
-      src: 'https://pub-c512c10de2ad4c37a4e4998b005da1e8.r2.dev/borot.mp4',
-      duration: '3:16',
-      title: 'שירי ארץ ישראל',
-      description: 'אל בורות המים - קלאסיקה של נעמי שמר',
-      ariaLabel: 'נגן וידאו - שירי ארץ ישראל'
-    },
-    {
-      poster: '/assets/kvar_avar_poster.webp',
-      alt: 'שירי זיכרון',
-      width: 848,
-      height: 478,
-      src: 'https://pub-c512c10de2ad4c37a4e4998b005da1e8.r2.dev/kvar_avar.mp4',
-      duration: '5:07',
-      title: 'שירי זיכרון',
-      description: 'קאבר גיטרה - מה רצינו להגיד (שלמה ארצי)',
-      ariaLabel: 'נגן וידאו - שירי זיכרון'
-    },
-    {
-      poster: '/assets/letitbe_poster.webp',
-      alt: 'קלאסיקות לועזיות',
-      width: 474,
-      height: 850,
-      src: 'https://pub-c512c10de2ad4c37a4e4998b005da1e8.r2.dev/letitbe.mp4',
-      duration: '0:42',
-      title: 'קלאסיקות לועזיות',
-      description: 'Let It Be - ביצוע להקה',
-      ariaLabel: 'נגן וידאו - קלאסיקות לועזיות'
-    }
-  ];
+  const videos = getGalleryVideos();
 
   // Open video modal
   const openVideoModal = (videoSrc) => {
@@ -147,10 +92,10 @@ function VideoGallery() {
                 {/* Video Thumbnail */}
                 <div className="relative aspect-video overflow-hidden">
                   <picture>
-                    <source srcSet={video.poster} type="image/webp" />
+                    <source srcSet={video.posterUrl} type="image/webp" />
                     <img
-                      src={video.poster}
-                      alt={video.alt}
+                      src={video.posterUrl}
+                      alt={video.gallery.alt}
                       width={video.width}
                       height={video.height}
                       loading="lazy"
@@ -162,8 +107,8 @@ function VideoGallery() {
                   <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity duration-300">
                     <button
                       className="w-[70px] h-[70px] bg-white border-0 rounded-full text-primary text-2xl cursor-pointer transition-transform duration-300 hover:scale-110 flex items-center justify-center"
-                      onClick={() => openVideoModal(video.src)}
-                      aria-label={video.ariaLabel}
+                      onClick={() => openVideoModal(video.videoUrl)}
+                      aria-label={video.gallery.ariaLabel}
                     >
                       <i className="fas fa-play"></i>
                     </button>
@@ -171,14 +116,14 @@ function VideoGallery() {
 
                   {/* Video Duration Badge */}
                   <div className="absolute bottom-2.5 left-2.5 bg-black/80 text-white px-2 py-1 rounded text-xs font-bold">
-                    {video.duration}
+                    {video.durationDisplay}
                   </div>
                 </div>
 
                 {/* Video Info */}
                 <div className="p-5 flex flex-col justify-center flex-grow">
-                  <h3 className="text-[#2c3e50] mb-2 text-[1.2rem] leading-tight">{video.title}</h3>
-                  <p className="text-[#666] m-0 text-sm leading-snug">{video.description}</p>
+                  <h3 className="text-[#2c3e50] mb-2 text-[1.2rem] leading-tight">{video.gallery.title}</h3>
+                  <p className="text-[#666] m-0 text-sm leading-snug">{video.gallery.description}</p>
                 </div>
               </div>
             ))}

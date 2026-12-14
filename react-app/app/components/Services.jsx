@@ -40,13 +40,13 @@ function Services() {
             </p>
             <ul className="list-none text-right">
               <li className="text-white mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-white before:font-bold">
-                ✓ מאות שירים זמינים לבחירה
+                מאות שירים זמינים לבחירה
               </li>
               <li className="text-white mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-white before:font-bold">
-                ✓ מערכת הזמנות שירים בזמן אמת
+                מערכת הזמנות שירים בזמן אמת
               </li>
               <li className="text-white mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-white before:font-bold">
-                ✓ אווירה אינטראקטיבית ייחודית
+                אווירה אינטראקטיבית ייחודית
               </li>
             </ul>
           </div>
@@ -63,16 +63,16 @@ function Services() {
             </p>
             <ul className="list-none text-right">
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ מיקרופונים אלחוטיים לקהל
+                מיקרופונים אלחוטיים לקהל
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ הקרנת מילים מקצועית
+                הקרנת מילים מקצועית
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ הגברה מותאמת לגודל הקבוצה
+                הגברה מותאמת לגודל הקבוצה
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ ליווי מוזיקלי מלא לכל שיר
+                ליווי מוזיקלי מלא לכל שיר
               </li>
             </ul>
           </div>
@@ -89,19 +89,19 @@ function Services() {
             </p>
             <ul className="list-none text-right">
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ אולפן מאובזר וחדיש ברמת גן
+                אולפן מאובזר וחדיש ברמת גן
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ הקלטה על פלייבק מקורי או חדש
+                הקלטה על פלייבק מקורי או חדש
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ קאברים לאירועים מיוחדים
+                קאברים לאירועים מיוחדים
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ שירים עם מילים מותאמות אישית
+                שירים עם מילים מותאמות אישית
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ מחירים מיוחדים ללקוחות מופעים
+                מחירים מיוחדים ללקוחות מופעים
               </li>
             </ul>
           </div>
@@ -118,16 +118,16 @@ function Services() {
             </p>
             <ul className="list-none text-right">
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ אופציה להוספת נגנים
+                אופציה להוספת נגנים
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ שירותי קייטרינג (בשיתוף עם <a href="https://greendaytlv.com" target="_blank" rel="noopener" className="text-primary hover:underline">גרין דיי</a>)
+                שירותי קייטרינג (בשיתוף עם <a href="https://greendaytlv.com" target="_blank" rel="noopener" className="text-primary hover:underline">גרין דיי</a>)
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ תכנון וייעוץ לאירוע
+                תכנון וייעוץ לאירוע
               </li>
               <li className="text-[#555] mb-[10px] relative pr-[25px] before:content-['✓'] before:absolute before:right-0 before:text-primary before:font-bold">
-                ✓ הוספת שירים מיוחדים לרפרטואר
+                הוספת שירים מיוחדים לרפרטואר
               </li>
             </ul>
           </div>

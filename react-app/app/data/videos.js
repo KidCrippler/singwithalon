@@ -25,7 +25,13 @@ export const videosData = {
     genre: 'רוק פופ ישראלי',
     width: 640,
     height: 352,
-    keywords: 'רוני, גזוז, שירה בציבור, אלון כהן, מוזיקה ישראלית, וידאו'
+    keywords: 'רוני, גזוז, שירה בציבור, אלון כהן, מוזיקה ישראלית, וידאו',
+    gallery: {
+      title: 'אנרגיה ישראלית',
+      description: '״רוני״ של גזוז - שמח ומשמח!',
+      alt: 'שירי רוק פופ',
+      ariaLabel: 'נגן וידאו - שירי רוק פופ'
+    }
   },
   'jam-toren': {
     id: 'jam-toren',
@@ -38,7 +44,13 @@ export const videosData = {
     genre: 'אקוסטי',
     width: 640,
     height: 304,
-    keywords: 'דן תורן, ג\'מגוג\'ם, אקוסטי, אלון כהן, מוזיקה ישראלית, וידאו'
+    keywords: 'דן תורן, ג\'מגוג\'ם, אקוסטי, אלון כהן, מוזיקה ישראלית, וידאו',
+    gallery: {
+      title: 'ביצוע אקוסטי',
+      description: 'לבן על לבן - מג׳מג׳ם ספונטנית עם דן תורן ז״ל',
+      alt: 'ביצוע אקוסטי',
+      ariaLabel: 'נגן וידאו - ביצוע אקוסטי'
+    }
   },
   borot: {
     id: 'borot',
@@ -51,7 +63,13 @@ export const videosData = {
     genre: 'שירי ארץ ישראל',
     width: 1280,
     height: 720,
-    keywords: 'נעמי שמר, אל בורות המים, שירי ארץ ישראל, אלון כהן, מוזיקה ישראלית, וידאו'
+    keywords: 'נעמי שמר, אל בורות המים, שירי ארץ ישראל, אלון כהן, מוזיקה ישראלית, וידאו',
+    gallery: {
+      title: 'שירי ארץ ישראל',
+      description: 'אל בורות המים - קלאסיקה של נעמי שמר',
+      alt: 'שירי ארץ ישראל',
+      ariaLabel: 'נגן וידאו - שירי ארץ ישראל'
+    }
   },
   'kvar-avar': {
     id: 'kvar-avar',
@@ -64,7 +82,13 @@ export const videosData = {
     genre: 'שירי זיכרון',
     width: 848,
     height: 478,
-    keywords: 'שלמה ארצי, כבר עבר, קאבר, אלון כהן, מוזיקה ישראלית, וידאו'
+    keywords: 'שלמה ארצי, כבר עבר, קאבר, אלון כהן, מוזיקה ישראלית, וידאו',
+    gallery: {
+      title: 'שירי זיכרון',
+      description: 'קאבר גיטרה - מה רצינו להגיד (שלמה ארצי)',
+      alt: 'שירי זיכרון',
+      ariaLabel: 'נגן וידאו - שירי זיכרון'
+    }
   },
   letitbe: {
     id: 'letitbe',
@@ -77,7 +101,13 @@ export const videosData = {
     genre: 'רוק קלאסי',
     width: 474,
     height: 850,
-    keywords: 'Let It Be, הביטלס, The Beatles, קלאסיקה, אלון כהן, שירה בציבור, מוזיקה, וידאו'
+    keywords: 'Let It Be, הביטלס, The Beatles, קלאסיקה, אלון כהן, שירה בציבור, מוזיקה, וידאו',
+    gallery: {
+      title: 'קלאסיקות לועזיות',
+      description: 'Let It Be - ביצוע להקה',
+      alt: 'קלאסיקות לועזיות',
+      ariaLabel: 'נגן וידאו - קלאסיקות לועזיות'
+    }
   }
 };
 
@@ -86,3 +116,6 @@ export const getVideoById = (id) => videosData[id];
 
 // Get all videos as an array
 export const getAllVideos = () => Object.values(videosData);
+
+// Videos shown in the homepage gallery (those with a `gallery` entry; tadmit plays in the Hero)
+export const getGalleryVideos = () => getAllVideos().filter((video) => video.gallery);
