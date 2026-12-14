@@ -12,6 +12,15 @@ const nextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Browser-cache images in public/assets for a week (Vercel default is no caching)
+  async headers() {
+    return [
+      {
+        source: '/assets/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }],
+      },
+    ]
+  },
 }
 
 export default nextConfig

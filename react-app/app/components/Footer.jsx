@@ -60,6 +60,11 @@ function Footer() {
                 </a>
               </li>
               <li className="mb-2.5">
+                <a href="#testimonials" className="text-[#bdc3c7] no-underline transition-colors duration-300 hover:text-primary">
+                  המלצות
+                </a>
+              </li>
+              <li className="mb-2.5">
                 <a href="#contact" className="text-[#bdc3c7] no-underline transition-colors duration-300 hover:text-primary">
                   צור קשר
                 </a>
@@ -78,7 +83,7 @@ function Footer() {
         {/* Footer bottom */}
         <div className="text-center pt-[30px] border-t border-[#34495e]">
           <p className="text-[#bdc3c7] m-0">
-            &copy; 2025 שרים עם אלון כהן. כל הזכויות שמורות.
+            &copy; 2026 שרים עם אלון כהן. כל הזכויות שמורות.
           </p>
         </div>
       </div>

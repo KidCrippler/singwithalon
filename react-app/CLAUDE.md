@@ -45,8 +45,8 @@ className="py-3 px-5 flex" style={{ display: isTyping ? 'flex' : 'none' }}
 
 ## Styling
 
-- **Tailwind CSS** for all utility styling. Custom extensions in `tailwind.config.js`: colors (`primary`, `primary-light`), shadows (`musical`, `musical-glow`), 14 custom animations.
-- **`app/globals.css`** (~416 lines) for complex effects that can't be done in Tailwind alone: nav underline animations, Hero particle blur/glow, Embla carousel styles, musical note decorations.
+- **Tailwind CSS** for all utility styling. Custom extensions in `tailwind.config.js`: colors (`primary` with `light`/`dark` shades, `accent` with a `light` shade), shadows (`musical`, `musical-glow`, `btn-primary`, `btn-primary-hover`, `btn-secondary`, `hero-video`), 5 custom animations (`musical-glow`, `particle-float`, `particle-glow`, `musical-breathe`, `musical-pulse`).
+- **`app/globals.css`** (~330 lines) for complex effects that can't be done in Tailwind alone: nav underline animations, Hero particle blur/glow, Embla carousel styles, testimonials gradient background, musical note decorations.
 - **No formatter configured** — ESLint only (flat config at `eslint.config.js`).
 
 ## RTL Layout
@@ -60,24 +60,37 @@ react-app/
 ├── app/
 │   ├── layout.jsx          # Root layout — sets <html lang="he" dir="rtl">
 │   ├── page.jsx            # Landing page (composes the sections below)
-│   ├── globals.css         # ~416 lines of complex effects (see Styling)
+│   ├── globals.css         # ~330 lines of complex effects (see Styling)
 │   ├── components/
 │   │   ├── Hero.jsx, About.jsx, Services.jsx, Testimonials.jsx,
-│   │   ├── VideoGallery.jsx, VideoPage.jsx, ContactForm.jsx,
-│   │   ├── Navigation.jsx, Footer.jsx, Chatbot.jsx
+│   │   ├── VideoGallery.jsx, ContactForm.jsx, Navigation.jsx, Footer.jsx
+│   │   ├── VideoPage.jsx   # LEGACY (Vite era) — unused, imports uninstalled packages
 │   │   └── ui/             # Button.jsx, SectionHeader.jsx (shared primitives)
-│   ├── data/videos.js      # Video gallery data
+│   ├── data/videos.js      # Video data for the /video/[videoId] pages only
 │   ├── utils/assets.js     # Asset path helpers
 │   └── video/[videoId]/page.jsx  # Per-video static pages
-├── public/                 # assets/, CNAME, _headers, robots.txt, sitemap.xml
+├── public/                 # assets/, CNAME, robots.txt, sitemap.xml, vite.svg
 ├── tailwind.config.js      # important: true; custom colors/shadows/animations
-├── next.config.js          # trailingSlash: true; deployed on Vercel
+├── next.config.js          # trailingSlash: true; headers() caches /assets/* for 1 week
 └── eslint.config.js        # flat config v9
 ```
 
+`public/vite.svg` is an unused Vite leftover. `public/CNAME` is likely a GitHub Pages
+leftover (unverified); Vercel doesn't use it.
+
 ## Components
 
-All components use `'use client'` directive. Video pages at `app/video/[videoId]/page.jsx` use `generateStaticParams()` for static generation at build time.
+Section components (and `ui/Button.jsx`) use the `'use client'` directive. Server components:
+`layout.jsx`, `page.jsx`, `video/[videoId]/page.jsx`, and `ui/SectionHeader.jsx` (no
+directive, but it renders as a client component when imported from one). Video pages use
+`generateStaticParams()` for static generation at build time.
+
+## Adding a Video
+
+Video data is duplicated — update all three:
+1. `app/data/videos.js` — drives the `/video/[videoId]` page
+2. `app/components/VideoGallery.jsx` — its own hardcoded `videos` array for the homepage gallery
+3. `public/sitemap.xml` — add a `<url>` entry for `/video/<id>`
 
 ## Deployment
 

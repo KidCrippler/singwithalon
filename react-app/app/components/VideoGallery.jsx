@@ -208,7 +208,6 @@ function VideoGallery() {
               src={currentVideo}
               className="block w-auto h-auto max-w-[95vw] md:max-w-[800px] max-h-[85vh] rounded-[10px]"
             >
-              <track kind="captions" src="#" srcLang="he" label="עברית" default />
             </video>
           </div>
         </div>

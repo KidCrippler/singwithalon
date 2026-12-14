@@ -129,13 +129,11 @@ function Hero() {
               id="hero-video"
               controls
               preload="none"
-              loading="lazy"
               poster={tadmitPosterWebp}
               width="1920"
               height="1080"
               className="w-full h-full object-cover">
               <source src="https://pub-c512c10de2ad4c37a4e4998b005da1e8.r2.dev/tadmit.mp4" type="video/mp4" />
-              <track kind="captions" src="#" srcLang="he" label="עברית" default />
               הדפדפן שלך אינו תומך בתגי וידאו.
             </video>
             <div className="absolute inset-0 bg-black/10 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity duration-300 pointer-events-none">

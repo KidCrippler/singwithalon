@@ -124,7 +124,6 @@ export default async function VideoPage({ params }) {
               className="w-full h-auto min-h-[200px] object-contain"
             >
               <source src={video.videoUrl} type="video/mp4" />
-              <track kind="captions" src="#" srcLang="he" label="עברית" default />
               הדפדפן שלך אינו תומך בתגי וידאו.
             </video>
           </div>
