@@ -13,6 +13,35 @@ function setColumnCount(element: HTMLElement, count: number): void {
   element.style.setProperty('-moz-column-count', value);
 }
 
+/** Preferred gap between a chord line and the edge of its column, in px. */
+const EDGE_MARGIN = 8;
+/** How far the longest line may reach past its column's far edge: into the container's
+ *  4px padding, or the 16px column gap (whose divider is 8px away). */
+const FAR_EDGE_SLACK = 4;
+
+/**
+ * Move chord-sheet lines away from the column's reading edge, so the first chord is not
+ * cut ("A" has no built-in side space, so it touches the very edge). Uses only the width
+ * left over AFTER the font was chosen: it can never cost font size or re-flow the song.
+ */
+function applyEdgeMargin(container: HTMLElement): void {
+  if (!container.classList.contains('chords')) return;
+  const style = getComputedStyle(container);
+  const px = (value: string) => parseFloat(value) || 0;
+  const columns = parseInt(container.style.columnCount, 10) || 1;
+  const contentWidth = container.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+  const columnWidth = (contentWidth - (columns - 1) * px(style.columnGap)) / columns;
+
+  let widest = 0;
+  for (const line of Array.from(container.querySelectorAll('.line'))) {
+    let width = 0;
+    for (const span of Array.from(line.children)) width += span.getBoundingClientRect().width;
+    widest = Math.max(widest, width);
+  }
+  const spare = Math.max(0, columnWidth - widest + FAR_EDGE_SLACK);
+  container.style.setProperty('--edge-margin', `${Math.min(EDGE_MARGIN, Math.floor(spare))}px`);
+}
+
 /**
  * Hook for dynamic font sizing - finds optimal columns (1-8) + font size combination
  * to maximize readability while fitting content in the container.
@@ -23,7 +52,11 @@ function setColumnCount(element: HTMLElement, count: number): void {
 export function useDynamicFontSize(
   containerRef: React.RefObject<HTMLDivElement | null>,
   deps: unknown[],
-  options?: { recalcOnResize?: boolean }
+  options?: {
+    recalcOnResize?: boolean;
+    /** Transposing changes line widths: re-check the edge margin (not the font). */
+    keyOffset?: number;
+  }
 ) {
   const calculateOptimalLayout = useCallback(() => {
     const container = containerRef.current;
@@ -114,7 +147,13 @@ export function useDynamicFontSize(
     setColumnCount(container, bestColumns);
     container.style.setProperty('--dynamic-font-size', `${bestFontSize}px`);
     container.style.fontSize = `${bestFontSize}px`;
+    applyEdgeMargin(container);
   }, [containerRef]);
+
+  const keyOffset = options?.keyOffset;
+  useEffect(() => {
+    if (containerRef.current) applyEdgeMargin(containerRef.current);
+  }, [containerRef, keyOffset]);
 
   useEffect(() => {
     const timeoutId = setTimeout(calculateOptimalLayout, 50);

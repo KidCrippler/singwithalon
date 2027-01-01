@@ -97,7 +97,7 @@ export function SongView() {
   // Dynamic font sizing - ensures content fits without scrolling. `renderer` is
   // a dep so switching back to classic re-sizes the freshly mounted container
   // (the new renderer replaces it, leaving the ref null while active).
-  useDynamicFontSize(lyricsContainerRef, [sections, displayMode, renderer]);
+  useDynamicFontSize(lyricsContainerRef, [sections, displayMode, renderer], { keyOffset });
 
   const handlePresentNow = () => {
     if (!id) return;

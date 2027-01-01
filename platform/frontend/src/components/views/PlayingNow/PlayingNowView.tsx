@@ -36,6 +36,7 @@ export function PlayingNowView() {
     state,
     effectiveVersesEnabled,
     effectiveDisplayMode,
+    effectiveKeyOffset,
     setMaxVerseIndex,
     setVerse,
   } = usePlayingNow();
@@ -156,7 +157,7 @@ export function PlayingNowView() {
   // Dynamic font sizing for admin view. `chordRenderer` is a dep so switching
   // back to the classic renderer re-sizes the freshly mounted .lyrics-container
   // (the new renderer replaces that div, so its ref is null while active).
-  useDynamicFontSize(adminContainerRef, [adminSections, showPurpleHighlight, isFullscreen, chordRenderer], { recalcOnResize: false });
+  useDynamicFontSize(adminContainerRef, [adminSections, showPurpleHighlight, isFullscreen, chordRenderer], { recalcOnResize: false, keyOffset: state.currentKeyOffset });
 
   // Dynamic font sizing for viewer chords view
   useDynamicFontSize(viewerChordsContainerRef, [
@@ -165,7 +166,7 @@ export function PlayingNowView() {
     state.currentSongId,
     isFullscreen,
     chordRenderer,
-  ], { recalcOnResize: false });
+  ], { recalcOnResize: false, keyOffset: effectiveKeyOffset });
 
   // Dynamic font sizing for viewer lyrics full view
   useDynamicFontSize(viewerLyricsContainerRef, [

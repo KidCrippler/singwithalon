@@ -793,6 +793,16 @@ body {
   line-height: 1.2;
 }
 
+/* Keep the first chord off the column edge. --edge-margin is set by useDynamicFontSize
+   and only ever uses spare width, so it doesn't affect the font size. */
+.rtl .lyrics-container.chords .line {
+  padding-right: var(--edge-margin, 0);
+}
+
+.ltr .lyrics-container.chords .line {
+  padding-left: var(--edge-margin, 0);
+}
+
 /* Tighter line spacing for chords mode */
 .lyrics-container.chords .line {
   min-height: 1em;
@@ -949,6 +959,10 @@ body {
   direction: ltr;
   text-align: right;
   unicode-bidi: bidi-override;
+  /* If a transposed line gets too long, overflow on the left: with plain text-align the
+     overflow goes right and cuts the FIRST chord. */
+  display: flex;
+  justify-content: flex-end;
 }
 
 /* {} Directives - Green, shown in chords mode only */
