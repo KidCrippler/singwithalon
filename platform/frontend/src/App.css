@@ -1337,7 +1337,8 @@ body {
 }
 
 /* Inner lyrics container in fullscreen mode needs top padding for header */
-.chords-fullscreen-container.is-fullscreen .lyrics-container.in-fullscreen {
+.chords-fullscreen-container.is-fullscreen .lyrics-container.in-fullscreen,
+.playing-now-persistent-fullscreen.is-fullscreen .lyrics-container.in-fullscreen {
   padding-top: 40px; /* Space for compact header */
 }
 
