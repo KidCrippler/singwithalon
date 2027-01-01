@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { useEffect, useLayoutEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { SocketProvider } from './context/SocketContext';
 import { AuthProvider } from './context/AuthContext';
 import { RoomProvider, useRoom } from './context/RoomContext';
@@ -18,6 +18,7 @@ import { MyPicksView } from './components/views/MyPicksView';
 import { SandboxView } from './components/views/SandboxView';
 import { PlaygroundView } from './components/views/PlaygroundView';
 import { preloadBackgrounds } from './utils/backgrounds';
+import { installViewportScrollGuard, resetPageScroll } from './utils/viewportScrollGuard';
 
 import './App.css';
 
@@ -34,6 +35,15 @@ function RoomContent() {
   // Keyboard shortcuts for admin verse navigation (needs PlayingNowContext)
   useKeyboardShortcuts();
   const { room } = useRoom();
+  const { pathname } = useLocation();
+
+  useEffect(() => installViewportScrollGuard(), []);
+
+  // Every screen starts at its top.
+  useLayoutEffect(() => {
+    document.querySelector('.app')?.scrollTo(0, 0);
+    resetPageScroll();
+  }, [pathname]);
 
   useEffect(() => {
     if (room?.displayName) {
