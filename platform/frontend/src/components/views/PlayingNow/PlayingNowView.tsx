@@ -34,6 +34,7 @@ import type { ParsedSong } from '../../../types';
 export function PlayingNowView() {
   const {
     state,
+    isChangingSong,
     effectiveVersesEnabled,
     effectiveDisplayMode,
     effectiveKeyOffset,
@@ -209,7 +210,7 @@ export function PlayingNowView() {
       className={`playing-now-persistent-fullscreen ${isFullscreen ? 'is-fullscreen' : ''}`}
     >
       {/* No song playing - show splash screen */}
-      {!state.currentSongId && (
+      {!state.currentSongId && !isChangingSong && (
         <SplashScreen
           splashUrl={splashUrl}
           roomDisplayName={room?.displayName || null}
@@ -220,10 +221,10 @@ export function PlayingNowView() {
       )}
 
       {/* Loading state */}
-      {state.currentSongId && (isLoading || !lyricsAreValid) && <LoadingState />}
+      {(isChangingSong || (state.currentSongId && (isLoading || !lyricsAreValid))) && <LoadingState />}
 
       {/* Song content - only render when lyrics are valid */}
-      {state.currentSongId && lyricsAreValid && (
+      {state.currentSongId && lyricsAreValid && !isChangingSong && (
         <div className={`playing-now-view ${isRtl ? 'rtl' : 'ltr'}`}>
           {/* Top bar - hidden in fullscreen */}
           {!isFullscreen && (

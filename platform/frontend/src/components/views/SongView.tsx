@@ -11,7 +11,7 @@ import { TransposeControls } from '../TransposeControls';
 import { getSongBackground } from '../../utils/backgrounds';
 import { requestFullscreen, exitFullscreen as exitFullscreenUtil, addFullscreenChangeListener, isInFullscreen } from '../../utils/fullscreen';
 import { QueueModal } from '../common/QueueModal';
-import { ToastContainer, useToast } from '../common/Toast';
+import { useToast } from '../common/Toast';
 import { FullscreenExitButton } from '../common/FullscreenExitButton';
 import { ChordsFullscreenHeader } from '../common/ChordsFullscreenHeader';
 import { LineDisplay } from '../common/LineDisplay';
@@ -40,7 +40,8 @@ export function SongView() {
   const [showQueueModal, setShowQueueModal] = useState(false);
   const [currentBackground, setCurrentBackground] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const { toasts, showToast, dismissToast } = useToast();
+  const { showToast } = useToast();
+  const [isPresenting, setIsPresenting] = useState(false);
   
   const lyricsContainerRef = useRef<HTMLDivElement>(null);
   const lyricsFullscreenContainerRef = useRef<HTMLDivElement>(null);
@@ -102,10 +103,15 @@ export function SongView() {
   // (the new renderer replaces it, leaving the ref null while active).
   useDynamicFontSize(lyricsContainerRef, [sections, displayMode, renderer], { keyOffset });
 
-  const handlePresentNow = () => {
+  const handlePresentNow = async () => {
     if (!id) return;
+    const songPath = window.location.pathname;
+    setIsPresenting(true);
+    const presented = await setSong(parseInt(id, 10), 'song_view');
+    setIsPresenting(false);
+    // On failure stay here, with the song still on screen.
+    if (!presented || window.location.pathname !== songPath) return;
     setSearchTerm(''); // Clear search filter when presenting
-    setSong(parseInt(id, 10), 'song_view');
     navigate(`/${username}/playing-now`);
   };
 
@@ -145,8 +151,6 @@ export function SongView() {
 
   return (
     <div className={`song-view ${isRtl ? 'rtl' : 'ltr'}`}>
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      
       {/* Compact top bar with song info */}
       <div className="song-top-bar">
         <button onClick={() => navigate(-1)} className="back-btn">
@@ -209,8 +213,8 @@ export function SongView() {
             aria-label="מסך מלא"
           />
           {isRoomOwner ? (
-            <button onClick={handlePresentNow} className="present-btn">
-              ▶ הצג
+            <button onClick={handlePresentNow} disabled={isPresenting} className="present-btn">
+              {isPresenting ? '...' : '▶'} הצג
             </button>
           ) : (
             <button onClick={() => setShowQueueModal(true)} className="queue-btn">

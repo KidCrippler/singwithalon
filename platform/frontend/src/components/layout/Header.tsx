@@ -7,7 +7,7 @@ import { useSearch } from '../../context/SearchContext';
 import { useQueue } from '../../context/QueueContext';
 import { useRoom } from '../../context/RoomContext';
 import { useSongs } from '../../context/SongsContext';
-import { ToastContainer, useToast } from '../common/Toast';
+import { useToast } from '../common/Toast';
 import { useChordRenderer, setChordRenderer } from '../../hooks/useChordRenderer';
 
 /** Per-client renderer toggle, shared by the owner and viewer header menus. */
@@ -38,7 +38,7 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isReloading, setIsReloading] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { toasts, showToast, dismissToast } = useToast();
+  const { showToast } = useToast();
 
   // Close menu when clicking outside
   useEffect(() => {
@@ -87,7 +87,6 @@ export function Header() {
 
   return (
     <>
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <header className="app-header">
         <div className="header-left">
         <Link to={isRoomOwner ? `${roomBase}/admin` : roomBase || '/'} className="logo">

@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePlayingNow } from '../../context/PlayingNowContext';
 import { useRoom } from '../../context/RoomContext';
 import { useSongs } from '../../context/SongsContext';
+import { useToast } from '../common/Toast';
 import { playlistApi } from '../../services/api';
 import { SongKeyControl } from '../SongKeyControl';
 import type { Playlist, PlaylistSong, PlaylistEntryInput } from '../../types';
@@ -27,19 +28,21 @@ export function PlaylistView() {
   const [selectedForMove, setSelectedForMove] = useState<number | null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  const { isRoomOwner } = useAuth();
+  const { isRoomOwner, isLoading: isAuthLoading } = useAuth();
+  const { showFailure } = useToast();
+  const [presentingPosition, setPresentingPosition] = useState<number | null>(null);
   const { state, activePlaylist, jumpToPlaylistSong, refreshPlaylist, playlistPlayedSongIds, resetPlaylistPlayed } = usePlayingNow();
   const { roomUsername, isRoomLoading } = useRoom();
   const { username } = useParams<{ username: string }>();
   const { songs } = useSongs();
   const navigate = useNavigate();
 
-  // Redirect non-owners
+  // Redirect non-owners (once we know who this is - right after a refresh we don't yet)
   useEffect(() => {
-    if (!isRoomLoading && !isRoomOwner && username) {
+    if (!isRoomLoading && !isAuthLoading && !isRoomOwner && username) {
       navigate(`/${username}/admin`);
     }
-  }, [isRoomOwner, isRoomLoading, username, navigate]);
+  }, [isRoomOwner, isRoomLoading, isAuthLoading, username, navigate]);
 
   // Fetch playlists list
   const reloadPlaylists = useCallback(() => {
@@ -57,7 +60,12 @@ export function PlaylistView() {
 
   const handleActivate = async (playlistId: number) => {
     if (!roomUsername) return;
-    await playlistApi.activate(roomUsername, playlistId);
+    try {
+      await playlistApi.activate(roomUsername, playlistId);
+    } catch (error) {
+      showFailure('הפלייליסט לא הוחלף', error);
+      return;
+    }
     // reloadPlaylists updates isActive flags; refreshPlaylist fetches the new active song list
     reloadPlaylists();
     refreshPlaylist();
@@ -65,7 +73,12 @@ export function PlaylistView() {
 
   const handleDeactivate = async () => {
     if (!roomUsername) return;
-    await playlistApi.deactivate(roomUsername);
+    try {
+      await playlistApi.deactivate(roomUsername);
+    } catch (error) {
+      showFailure('הפלייליסט לא הוחלף', error);
+      return;
+    }
     reloadPlaylists(); // updates isActive flags; context clears activePlaylist via activePlaylistId→null
   };
 
@@ -73,7 +86,13 @@ export function PlaylistView() {
     if (!roomUsername) return;
     const name = prompt('שם הפלייליסט:');
     if (!name?.trim()) return;
-    const created = await playlistApi.create(roomUsername, name.trim());
+    let created: Playlist;
+    try {
+      created = await playlistApi.create(roomUsername, name.trim());
+    } catch (error) {
+      showFailure('הפלייליסט לא נוצר', error);
+      return;
+    }
     reloadPlaylists();
     await handleActivate(created.id);
   };
@@ -81,7 +100,12 @@ export function PlaylistView() {
   const handleDelete = async () => {
     if (!roomUsername || !activePlaylist) return;
     if (!confirm(`למחוק את "${activePlaylist.name}"?`)) return;
-    await playlistApi.remove(roomUsername, activePlaylist.id);
+    try {
+      await playlistApi.remove(roomUsername, activePlaylist.id);
+    } catch (error) {
+      showFailure('הפלייליסט לא נמחק', error);
+      return;
+    }
     reloadPlaylists(); // context clears activePlaylist via socket broadcast
   };
 
@@ -91,7 +115,12 @@ export function PlaylistView() {
       setEditingName(false);
       return;
     }
-    await playlistApi.update(roomUsername, activePlaylist.id, { name: nameValue.trim() });
+    try {
+      await playlistApi.update(roomUsername, activePlaylist.id, { name: nameValue.trim() });
+    } catch (error) {
+      showFailure('השם לא נשמר', error);
+      return; // keep the typed name on screen
+    }
     reloadPlaylists(); // updates tab label; refreshPlaylist not needed (name change only)
     refreshPlaylist();
     setEditingName(false);
@@ -104,17 +133,28 @@ export function PlaylistView() {
     setTimeout(() => nameInputRef.current?.select(), 0);
   };
 
-  const handleJump = (position: number) => {
-    jumpToPlaylistSong(position);
-    navigate(`/${username}/playing-now`);
+  const handleJump = async (position: number) => {
+    const playlistPath = window.location.pathname;
+    setPresentingPosition(position);
+    const presented = await jumpToPlaylistSong(position);
+    setPresentingPosition(null);
+    if (presented && window.location.pathname === playlistPath) {
+      navigate(`/${username}/playing-now`);
+    }
   };
 
   // Song list mutations
-  const updateSongList = async (entries: PlaylistEntryInput[]) => {
-    if (!roomUsername || !activePlaylist) return;
-    await playlistApi.update(roomUsername, activePlaylist.id, { songIds: entries });
+  const updateSongList = async (entries: PlaylistEntryInput[]): Promise<boolean> => {
+    if (!roomUsername || !activePlaylist) return false;
+    try {
+      await playlistApi.update(roomUsername, activePlaylist.id, { songIds: entries });
+    } catch (error) {
+      showFailure('השינוי בפלייליסט לא נשמר', error);
+      return false;
+    }
     reloadPlaylists();
     refreshPlaylist();
+    return true;
   };
 
   const handleRemoveSong = (position: number) => {
@@ -122,10 +162,12 @@ export function PlaylistView() {
     updateSongList(toEntries(activePlaylist.songs).filter((_, i) => i !== position));
   };
 
-  const handleAddSong = (songId: number) => {
+  const handleAddSong = async (songId: number) => {
     if (!activePlaylist) return;
-    updateSongList([...toEntries(activePlaylist.songs), { songId, keyOffset: 0 }]);
     setSearchQuery('');
+    const added = await updateSongList([...toEntries(activePlaylist.songs), { songId, keyOffset: 0 }]);
+    // Bring the results back for another try, unless a new search was started
+    if (!added) setSearchQuery(current => current || searchQuery);
   };
 
   const handleSetKey = (position: number, keyOffset: number) => {
@@ -207,7 +249,7 @@ export function PlaylistView() {
     ).slice(0, 20);
   }, [searchQuery, songs]);
 
-  if (isRoomLoading || isLoading) {
+  if (isRoomLoading || isAuthLoading || (isRoomOwner && isLoading)) {
     return <div className="view-loading">טוען...</div>;
   }
 
@@ -304,7 +346,7 @@ export function PlaylistView() {
               return (
                 <div
                   key={`${song.songId}-${song.position}`}
-                  className={`playlist-song-item ${isCurrent ? 'current' : ''} ${isPlayed ? 'played' : ''} ${isDragging ? 'dragging' : ''} ${isOver && drag.overHalf === 'top' ? 'drag-over-top' : ''} ${isOver && drag.overHalf === 'bottom' ? 'drag-over-bottom' : ''} ${isSelected ? 'selected-for-move' : ''} ${isDropTarget ? 'drop-target' : ''}`}
+                  className={`playlist-song-item ${song.position === presentingPosition ? 'presenting' : ''} ${isCurrent ? 'current' : ''} ${isPlayed ? 'played' : ''} ${isDragging ? 'dragging' : ''} ${isOver && drag.overHalf === 'top' ? 'drag-over-top' : ''} ${isOver && drag.overHalf === 'bottom' ? 'drag-over-bottom' : ''} ${isSelected ? 'selected-for-move' : ''} ${isDropTarget ? 'drop-target' : ''}`}
                   draggable={!isTouchDevice()}
                   onDragStart={() => onDragStart(song.position)}
                   onDragOver={e => onDragOver(e, song.position)}

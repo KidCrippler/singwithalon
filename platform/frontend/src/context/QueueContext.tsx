@@ -38,7 +38,7 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
       .catch(err => console.error('Failed to fetch my picks:', err));
   }, [roomUsername]);
 
-  // Fetch initial queue count (room owner only)
+  // Fetch queue count (room owner only), and again on rejoining the room to pick up missed changes
   useEffect(() => {
     if (!isRoomOwner || !roomUsername) {
       setQueueCount(0);
@@ -48,7 +48,7 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
     queueApi.list(roomUsername)
       .then(groups => setQueueCount(countEntries(groups)))
       .catch(err => console.error('Failed to fetch queue count:', err));
-  }, [isRoomOwner, roomUsername, countEntries]);
+  }, [isRoomOwner, roomUsername, isRoomJoined, countEntries]);
 
   // Listen for queue updates via socket (admin)
   useEffect(() => {

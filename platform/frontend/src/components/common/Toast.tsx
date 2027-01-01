@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 export interface ToastMessage {
   id: string;
@@ -53,7 +53,7 @@ interface ToastContainerProps {
   onDismiss: (id: string) => void;
 }
 
-export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
+function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
   if (toasts.length === 0) return null;
 
   return (
@@ -65,19 +65,52 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
   );
 }
 
-// Hook for managing toasts
-export function useToast() {
+interface ToastContextValue {
+  showToast: (message: string, type: 'success' | 'error', songName?: string) => void;
+  /** Report a failed action, e.g. `showFailure('השיר לא הוחלף', err)`. */
+  showFailure: (whatFailed: string, error: unknown) => void;
+}
+
+const ToastContext = createContext<ToastContextValue | null>(null);
+
+// Holds the toasts above the individual screens, so a message survives moving between them.
+export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const showToast = (message: string, type: 'success' | 'error', songName?: string) => {
-    const id = `${Date.now()}-${Math.random()}`;
-    setToasts(prev => [...prev, { id, type, message, songName }]);
-  };
+  const showToast = useCallback<ToastContextValue['showToast']>((message, type, songName) => {
+    setToasts(prev => {
+      // Tapping a failing button repeatedly shouldn't stack copies of the same error.
+      if (type === 'error' && prev.some(t => t.type === 'error' && t.message === message)) return prev;
+      return [...prev, { id: `${Date.now()}-${Math.random()}`, type, message, songName }];
+    });
+  }, []);
 
-  const dismissToast = (id: string) => {
+  const showFailure = useCallback<ToastContextValue['showFailure']>((whatFailed, error) => {
+    console.error(whatFailed, error);
+    // fetch() rejects with a TypeError when it never reached the server.
+    const reason = error instanceof TypeError ? 'אין חיבור לשרת' : 'נסה שוב';
+    showToast(`${whatFailed} - ${reason}`, 'error');
+  }, [showToast]);
+
+  const dismissToast = useCallback((id: string) => {
     setToasts(prev => prev.filter(t => t.id !== id));
-  };
+  }, []);
 
-  return { toasts, showToast, dismissToast };
+  const value = useMemo(() => ({ showToast, showFailure }), [showToast, showFailure]);
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  const context = useContext(ToastContext);
+  if (!context) {
+    throw new Error('useToast must be used within a ToastProvider');
+  }
+  return context;
 }
 

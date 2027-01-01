@@ -4,27 +4,29 @@ import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { useSearch } from '../../context/SearchContext';
 import { useRoom } from '../../context/RoomContext';
+import { useToast } from '../common/Toast';
 import { queueApi } from '../../services/api';
 import type { GroupedQueue } from '../../types';
 
 export function QueueView() {
   const [queue, setQueue] = useState<GroupedQueue[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { isRoomOwner } = useAuth();
+  const { isRoomOwner, isLoading: isAuthLoading } = useAuth();
+  const { showFailure } = useToast();
   const { socket, isRoomJoined } = useSocket();
   const { setSearchTerm } = useSearch();
   const { roomUsername, roomError, isRoomLoading } = useRoom();
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
 
-  // Redirect non-owners
+  // Redirect non-owners (once we know who this is - right after a refresh we don't yet)
   useEffect(() => {
-    if (!isRoomLoading && !isRoomOwner && username) {
+    if (!isRoomLoading && !isAuthLoading && !isRoomOwner && username) {
       navigate(`/${username}/admin`);
     }
-  }, [isRoomOwner, isRoomLoading, username, navigate]);
+  }, [isRoomOwner, isRoomLoading, isAuthLoading, username, navigate]);
 
-  // Fetch initial queue
+  // Fetch the queue, and again on rejoining the room to pick up missed changes
   useEffect(() => {
     if (!isRoomOwner || !roomUsername) return;
     
@@ -32,7 +34,7 @@ export function QueueView() {
       .then(setQueue)
       .catch(console.error)
       .finally(() => setIsLoading(false));
-  }, [isRoomOwner, roomUsername]);
+  }, [isRoomOwner, roomUsername, isRoomJoined]);
 
   // Listen for queue updates
   useEffect(() => {
@@ -56,7 +58,7 @@ export function QueueView() {
       setSearchTerm(''); // Clear search filter when presenting
       navigate(`/${username}/playing-now`);
     } catch (error) {
-      console.error('Failed to present song:', error);
+      showFailure('השיר לא הוחלף', error);
     }
   };
 
@@ -65,7 +67,7 @@ export function QueueView() {
     try {
       await queueApi.adminDelete(roomUsername, queueId);
     } catch (error) {
-      console.error('Failed to delete entry:', error);
+      showFailure('הבקשה לא נמחקה', error);
     }
   };
 
@@ -75,7 +77,7 @@ export function QueueView() {
       try {
         await queueApi.deleteGroup(roomUsername, sessionId, requesterName);
       } catch (error) {
-        console.error('Failed to delete group:', error);
+        showFailure('הבקשות לא נמחקו', error);
       }
     }
   };
@@ -86,12 +88,12 @@ export function QueueView() {
       try {
         await queueApi.truncate(roomUsername);
       } catch (error) {
-        console.error('Failed to truncate queue:', error);
+        showFailure('התור לא רוקן', error);
       }
     }
   };
 
-  if (isRoomLoading) {
+  if (isRoomLoading || isAuthLoading) {
     return (
       <div className="loading-container">
         <div className="loading-spinner" />

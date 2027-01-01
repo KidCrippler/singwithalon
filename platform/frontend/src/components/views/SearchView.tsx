@@ -7,7 +7,7 @@ import { useSearch } from '../../context/SearchContext';
 import { useSongs } from '../../context/SongsContext';
 import { useRoom } from '../../context/RoomContext';
 import { QueueModal } from '../common/QueueModal';
-import { ToastContainer, useToast } from '../common/Toast';
+import { useToast } from '../common/Toast';
 import { LoginView } from './LoginView';
 import type { Song } from '../../types';
 
@@ -84,7 +84,7 @@ export function SearchView() {
   const { isRoomOwner } = useAuth();
   const { setSong, state } = usePlayingNow();
   const { roomError, isRoomLoading } = useRoom();
-  const { toasts, showToast, dismissToast } = useToast();
+  const { showToast } = useToast();
 
   // Check if this is an admin route (needs login)
   const isAdminRoute = window.location.pathname.endsWith('/admin');
@@ -165,11 +165,17 @@ export function SearchView() {
     navigate(`/${username}/song/${songId}`);
   }, [navigate, username]);
 
-  const handlePresentNow = useCallback((songId: number) => {
+  const handlePresentNow = useCallback(async (songId: number) => {
+    const playingNowPath = `/${username}/playing-now`;
     setSearchTerm(''); // Clear search filter when presenting
-    setSong(songId);
-    navigate(`/${username}/playing-now`);
-  }, [navigate, username, setSearchTerm, setSong]);
+    navigate(playingNowPath);
+    const presented = await setSong(songId);
+    // Come back to the same search, unless the admin has already moved on.
+    if (!presented && window.location.pathname === playingNowPath) {
+      setSearchTerm(searchTerm);
+      navigate(-1);
+    }
+  }, [navigate, username, searchTerm, setSearchTerm, setSong]);
 
   const handleQueueSubmit = async (requesterName: string, notes: string) => {
     if (!queueModalSong || !username) return;
@@ -230,8 +236,6 @@ export function SearchView() {
 
   return (
     <div className="search-view">
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      
       <div className="search-header">
         <div className="search-controls">
           <input

@@ -1,11 +1,13 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQueue } from '../../context/QueueContext';
 import { useRoom } from '../../context/RoomContext';
+import { useToast } from '../common/Toast';
 import { queueApi } from '../../services/api';
 
 export function MyPicksView() {
   const { myPicks, refreshMyPicks } = useQueue();
   const { roomUsername, roomError, isRoomLoading } = useRoom();
+  const { showFailure } = useToast();
   const { username } = useParams<{ username: string }>();
 
   const handleDelete = async (queueId: number) => {
@@ -14,7 +16,7 @@ export function MyPicksView() {
       await queueApi.remove(roomUsername, queueId);
       refreshMyPicks();
     } catch (error) {
-      console.error('Failed to delete pick:', error);
+      showFailure('השיר לא הוסר מהתור', error);
     }
   };
 

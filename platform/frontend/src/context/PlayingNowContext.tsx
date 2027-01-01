@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useSocket } from './SocketContext';
 import { useRoom } from './RoomContext';
+import { useToast } from '../components/common/Toast';
 import { stateApi, songsApi, playlistApi } from '../services/api';
 import type { PlayingState, SongStatusPayload, PlaylistWithSongs } from '../types';
 
@@ -36,8 +37,12 @@ interface PlayingNowContextValue {
   activePlaylist: PlaylistWithSongs | null;
   playlistLength: number;
 
-  // Actions
-  setSong: (songId: number, trigger?: 'search' | 'song_view') => void;
+  // A song was picked and the server hasn't confirmed it yet
+  isChangingSong: boolean;
+
+  // Actions. Failures are reported to the user here; the returned promises
+  // resolve to whether the action succeeded.
+  setSong: (songId: number, trigger?: 'search' | 'song_view') => Promise<boolean>;
   clearSong: () => void;
   nextVerse: () => void;
   prevVerse: () => void;
@@ -51,7 +56,7 @@ interface PlayingNowContextValue {
   // Playlist actions
   nextPlaylistSong: () => void;
   prevPlaylistSong: () => void;
-  jumpToPlaylistSong: (position: number) => void;
+  jumpToPlaylistSong: (position: number) => Promise<boolean>;
   refreshPlaylist: () => void;
 
   // Playlist played tracking (per-playlist, localStorage-persisted)
@@ -74,6 +79,16 @@ const defaultState: PlayingState = {
   pendingSongIds: [],
   playedSongIds: [],
 };
+
+// Socket events that carry playing state. One arriving while the state is being
+// fetched may be newer than the response.
+const STATE_EVENTS = new Set([
+  'song:changed', 'song:cleared', 'verse:changed', 'mode:changed', 'verses:toggled',
+  'projector:resolution', 'songs:status-changed', 'playlist:position-changed', 'playlist:activated',
+]);
+
+const REFRESH_ATTEMPTS = 5;
+const REFRESH_RETRY_MS = 2000;
 
 const PlayingNowContext = createContext<PlayingNowContextValue | null>(null);
 
@@ -124,8 +139,47 @@ export function PlayingNowProvider({ children }: { children: React.ReactNode }) 
 
   const playlistPlayedSongIds = (state.activePlaylistId ? playlistPlayed[state.activePlaylistId] : null) || [];
 
-  const { socket, isConnected, joinRoom } = useSocket();
+  const [isChangingSong, setIsChangingSong] = useState(false);
+
+  const { socket, isConnected, isRoomJoined, joinRoom } = useSocket();
   const { roomUsername, getSessionId } = useRoom();
+  const { showFailure } = useToast();
+
+  // Latest song and room, readable from async code
+  const currentSongIdRef = useRef(state.currentSongId);
+  useEffect(() => { currentSongIdRef.current = state.currentSongId; }, [state.currentSongId]);
+  const loadedRoomRef = useRef<string | null>(null);
+  const refreshIdRef = useRef(0);
+  const stateEventCountRef = useRef(0);
+
+  // Bring this device up to date with the server.
+  // The server doesn't store key changes made during a song, so as long as the song
+  // is the same the key shown here is kept - otherwise a short Wi-Fi drop would
+  // reset the player's transposition mid-song.
+  const refreshState = useCallback(async () => {
+    if (!roomUsername) return;
+    const refreshId = ++refreshIdRef.current;
+
+    for (let attempt = 1; attempt <= REFRESH_ATTEMPTS; attempt++) {
+      const eventsBefore = stateEventCountRef.current;
+      try {
+        const fresh = await stateApi.get(roomUsername);
+        if (refreshId !== refreshIdRef.current) return; // superseded by a newer refresh
+        if (eventsBefore !== stateEventCountRef.current && attempt < REFRESH_ATTEMPTS) continue;
+
+        const keepKey = loadedRoomRef.current === roomUsername &&
+          fresh.currentSongId === currentSongIdRef.current;
+        loadedRoomRef.current = roomUsername;
+        setState(prev => keepKey ? { ...fresh, currentKeyOffset: prev.currentKeyOffset } : fresh);
+        if (!keepKey) setViewerKeyOverride(null);
+        return;
+      } catch (error) {
+        console.error('Failed to refresh room state:', error);
+        await new Promise(resolve => setTimeout(resolve, REFRESH_RETRY_MS));
+        if (refreshId !== refreshIdRef.current) return;
+      }
+    }
+  }, [roomUsername]);
 
   // Computed effective values: when locked, use viewer's settings; otherwise use admin's
   const effectiveDisplayMode = viewerModeLocked ? viewerDisplayMode : state.displayMode;
@@ -166,11 +220,23 @@ export function PlayingNowProvider({ children }: { children: React.ReactNode }) 
     }
 
     setIsLoading(true);
-    stateApi.get(roomUsername)
-      .then(setState)
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
-  }, [roomUsername]);
+    refreshState().finally(() => setIsLoading(false));
+  }, [roomUsername, refreshState]);
+
+  // Changes made while this device was disconnected were broadcast without it, so
+  // catch up every time the room is (re)joined.
+  useEffect(() => {
+    if (isRoomJoined) refreshState();
+  }, [isRoomJoined, refreshState]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const countStateEvent = (event: string) => {
+      if (STATE_EVENTS.has(event)) stateEventCountRef.current++;
+    };
+    socket.onAny(countStateEvent);
+    return () => { socket.offAny(countStateEvent); };
+  }, [socket]);
 
   // Listen for socket events
   useEffect(() => {
@@ -287,49 +353,60 @@ export function PlayingNowProvider({ children }: { children: React.ReactNode }) 
 
   // Admin actions - all via REST API (server broadcasts via socket)
   // All actions now require roomUsername
-  const setSong = useCallback((songId: number, trigger: 'search' | 'song_view' = 'search') => {
-    if (!roomUsername) return;
-    stateApi.setSong(roomUsername, songId, trigger).catch(console.error);
-  }, [roomUsername]);
+  const setSong = useCallback(async (songId: number, trigger: 'search' | 'song_view' = 'search') => {
+    if (!roomUsername) return false;
+    setIsChangingSong(true);
+    try {
+      await stateApi.setSong(roomUsername, songId, trigger);
+      // Same values the server broadcasts; applied here too so the old song never
+      // flashes up if the response beats the broadcast.
+      setState(prev => prev.currentSongId === songId ? prev : {
+        ...prev, currentSongId: songId, currentVerseIndex: 0, currentKeyOffset: 0,
+      });
+      return true;
+    } catch (error) {
+      showFailure('השיר לא הוחלף', error);
+      return false;
+    } finally {
+      setIsChangingSong(false);
+    }
+  }, [roomUsername, showFailure]);
 
   const clearSong = useCallback(() => {
     if (!roomUsername) return;
-    stateApi.clearSong(roomUsername).catch(console.error);
-  }, [roomUsername]);
+    stateApi.clearSong(roomUsername).catch(error => showFailure('השיר לא נוקה', error));
+  }, [roomUsername, showFailure]);
+
+  // Move a verse back or forth: update the screen at once, undo it if the server refuses
+  const stepVerse = useCallback((delta: 1 | -1) => {
+    if (!roomUsername) return;
+    const songId = state.currentSongId;
+    const move = (by: number) => setState(prev => prev.currentSongId !== songId ? prev : {
+      ...prev,
+      currentVerseIndex: Math.max(0, prev.currentVerseIndex + by),
+    });
+    move(delta);
+    // Then sync with server (which broadcasts to other clients)
+    const request = delta === 1 ? stateApi.nextVerse(roomUsername) : stateApi.prevVerse(roomUsername);
+    request.catch(error => {
+      move(-delta);
+      showFailure('הפסוק לא הוחלף', error);
+    });
+  }, [roomUsername, state.currentSongId, showFailure]);
 
   const nextVerse = useCallback(() => {
-    if (!roomUsername) return;
     // Don't call API if we're already at or beyond the max verse
-    if (state.currentVerseIndex >= maxVerseIndex) {
-      return;
-    }
-    // Optimistic update - update UI immediately for responsiveness
-    setState(prev => ({
-      ...prev,
-      currentVerseIndex: prev.currentVerseIndex + 1,
-    }));
-    // Then sync with server (which broadcasts to other clients)
-    stateApi.nextVerse(roomUsername).catch(console.error);
-  }, [roomUsername, state.currentVerseIndex, maxVerseIndex]);
+    if (state.currentVerseIndex < maxVerseIndex) stepVerse(1);
+  }, [state.currentVerseIndex, maxVerseIndex, stepVerse]);
 
   const prevVerse = useCallback(() => {
-    if (!roomUsername) return;
-    if (state.currentVerseIndex <= 0) {
-      return;
-    }
-    // Optimistic update - update UI immediately for responsiveness
-    setState(prev => ({
-      ...prev,
-      currentVerseIndex: Math.max(0, prev.currentVerseIndex - 1),
-    }));
-    // Then sync with server (which broadcasts to other clients)
-    stateApi.prevVerse(roomUsername).catch(console.error);
-  }, [roomUsername, state.currentVerseIndex]);
+    if (state.currentVerseIndex > 0) stepVerse(-1);
+  }, [state.currentVerseIndex, stepVerse]);
 
   const setVerse = useCallback((verseIndex: number) => {
     if (!roomUsername) return;
-    stateApi.setVerse(roomUsername, verseIndex).catch(console.error);
-  }, [roomUsername]);
+    stateApi.setVerse(roomUsername, verseIndex).catch(error => showFailure('הפסוק לא הוחלף', error));
+  }, [roomUsername, showFailure]);
 
   // Admin key change - local only, no server call
   const setKeyOffset = useCallback((keyOffset: number) => {
@@ -339,36 +416,42 @@ export function PlayingNowProvider({ children }: { children: React.ReactNode }) 
     }));
   }, []);
 
+  // Set admin's key locally AND broadcast it to all viewers (takes the offset
+  // explicitly to avoid broadcasting a stale closure value). If the broadcast fails
+  // the admin keeps the new key: it's theirs to choose, only the viewers missed it.
+  const setKeyOffsetAndSync = useCallback((keyOffset: number) => {
+    setKeyOffset(keyOffset);
+    if (!roomUsername) return;
+    stateApi.syncKey(roomUsername, keyOffset)
+      .catch(error => showFailure('הסולם לא נשלח לצופים', error));
+  }, [roomUsername, setKeyOffset, showFailure]);
+
   // Sync admin's current key to all viewers
   const syncKeyToAll = useCallback(() => {
-    if (!roomUsername) return;
-    stateApi.syncKey(roomUsername, state.currentKeyOffset).catch(console.error);
-  }, [roomUsername, state.currentKeyOffset]);
-
-  // Set admin's key locally AND broadcast it to all viewers (same as setKeyOffset + syncKeyToAll,
-  // but takes the offset explicitly to avoid broadcasting a stale closure value)
-  const setKeyOffsetAndSync = useCallback((keyOffset: number) => {
-    setState(prev => ({
-      ...prev,
-      currentKeyOffset: keyOffset,
-    }));
-    if (!roomUsername) return;
-    stateApi.syncKey(roomUsername, keyOffset).catch(console.error);
-  }, [roomUsername]);
+    setKeyOffsetAndSync(state.currentKeyOffset);
+  }, [setKeyOffsetAndSync, state.currentKeyOffset]);
 
   const setDisplayMode = useCallback((displayMode: 'lyrics' | 'chords') => {
     if (!roomUsername) return;
+    const previous = state.displayMode;
     // Optimistic update
     setState(prev => ({ ...prev, displayMode }));
-    stateApi.setMode(roomUsername, displayMode).catch(console.error);
-  }, [roomUsername]);
+    stateApi.setMode(roomUsername, displayMode).catch(error => {
+      setState(prev => ({ ...prev, displayMode: previous }));
+      showFailure('מצב התצוגה לא הוחלף', error);
+    });
+  }, [roomUsername, state.displayMode, showFailure]);
 
   const toggleVersesEnabled = useCallback(() => {
     if (!roomUsername) return;
+    const toggle = () => setState(prev => ({ ...prev, versesEnabled: !prev.versesEnabled }));
     // Optimistic update
-    setState(prev => ({ ...prev, versesEnabled: !prev.versesEnabled }));
-    stateApi.toggleVerses(roomUsername).catch(console.error);
-  }, [roomUsername]);
+    toggle();
+    stateApi.toggleVerses(roomUsername).catch(error => {
+      toggle();
+      showFailure('מצב הפסוקים לא הוחלף', error);
+    });
+  }, [roomUsername, showFailure]);
 
   // Playlist: stable fetch function — doesn't depend on state so it doesn't trigger cascades
   const refreshPlaylist = useCallback(() => {
@@ -390,18 +473,24 @@ export function PlayingNowProvider({ children }: { children: React.ReactNode }) 
   // Playlist actions
   const nextPlaylistSong = useCallback(() => {
     if (!roomUsername) return;
-    playlistApi.next(roomUsername).catch(console.error);
-  }, [roomUsername]);
+    playlistApi.next(roomUsername).catch(error => showFailure('השיר לא הוחלף', error));
+  }, [roomUsername, showFailure]);
 
   const prevPlaylistSong = useCallback(() => {
     if (!roomUsername) return;
-    playlistApi.prev(roomUsername).catch(console.error);
-  }, [roomUsername]);
+    playlistApi.prev(roomUsername).catch(error => showFailure('השיר לא הוחלף', error));
+  }, [roomUsername, showFailure]);
 
-  const jumpToPlaylistSong = useCallback((position: number) => {
-    if (!roomUsername) return;
-    playlistApi.jump(roomUsername, position).catch(console.error);
-  }, [roomUsername]);
+  const jumpToPlaylistSong = useCallback(async (position: number) => {
+    if (!roomUsername) return false;
+    try {
+      await playlistApi.jump(roomUsername, position);
+      return true;
+    } catch (error) {
+      showFailure('השיר לא הוחלף', error);
+      return false;
+    }
+  }, [roomUsername, showFailure]);
 
   const playlistLength = activePlaylist?.songs.length ?? 0;
 
@@ -425,6 +514,7 @@ export function PlayingNowProvider({ children }: { children: React.ReactNode }) 
       setMaxVerseIndex,
       activePlaylist,
       playlistLength,
+      isChangingSong,
       setSong,
       clearSong,
       nextVerse,

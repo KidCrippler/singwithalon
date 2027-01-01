@@ -2601,6 +2601,12 @@ button.playlist-position:disabled {
   opacity: 0.5;
 }
 
+/* Tapped, waiting for the server */
+.playlist-song-item.presenting {
+  background: var(--secondary-color);
+  border-color: var(--primary-color);
+}
+
 .playlist-song-item .song-position {
   font-size: 0.8rem;
   color: var(--text-secondary);

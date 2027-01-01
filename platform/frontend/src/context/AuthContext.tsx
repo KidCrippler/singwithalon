@@ -23,7 +23,7 @@ const ADMIN_MODE_KEY = 'singalong_admin_mode';
 // Check what mode a route sets (or null if it doesn't change mode)
 function getRouteMode(pathname: string): boolean | null {
   // Admin entry points - explicitly sets admin mode
-  if (pathname.endsWith('/admin') || pathname.endsWith('/queue')) {
+  if (pathname.endsWith('/admin') || pathname.endsWith('/queue') || pathname.endsWith('/playlist')) {
     return true;
   }
   
@@ -53,12 +53,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   
   // Admin mode state - persisted in sessionStorage
   const [adminMode, setAdminMode] = useState<boolean>(() => {
+    const routeMode = getRouteMode(window.location.pathname);
+    // Opening an admin page is always admin mode
+    if (routeMode) return true;
     const stored = sessionStorage.getItem(ADMIN_MODE_KEY);
     if (stored !== null) {
       return stored === 'true';
     }
     // If no stored value, infer from initial route
-    const routeMode = getRouteMode(window.location.pathname);
     return routeMode ?? false;
   });
   
@@ -79,6 +81,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Skip the initial mount since we already set mode from initial route
     if (isInitialMount.current) {
       isInitialMount.current = false;
+      // ...but remember an admin page, so refreshing a shared page (playing-now,
+      // song/:id) later on doesn't turn the admin into a viewer
+      if (getRouteMode(location.pathname)) {
+        sessionStorage.setItem(ADMIN_MODE_KEY, 'true');
+      }
       return;
     }
     

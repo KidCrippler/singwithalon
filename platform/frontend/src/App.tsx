@@ -8,6 +8,7 @@ import { SearchProvider } from './context/SearchContext';
 import { SongsProvider } from './context/SongsContext';
 import { QueueProvider } from './context/QueueContext';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { ToastProvider } from './components/common/Toast';
 import { Header } from './components/layout/Header';
 import { SearchView } from './components/views/SearchView';
 import { SongView } from './components/views/SongView';
@@ -66,13 +67,15 @@ function RoomContent() {
 function RoomLayout() {
   return (
     <RoomProvider>
-      <PlayingNowProvider>
-        <SearchProvider>
-          <QueueProvider>
-            <RoomContent />
-          </QueueProvider>
-        </SearchProvider>
-      </PlayingNowProvider>
+      <ToastProvider>
+        <PlayingNowProvider>
+          <SearchProvider>
+            <QueueProvider>
+              <RoomContent />
+            </QueueProvider>
+          </SearchProvider>
+        </PlayingNowProvider>
+      </ToastProvider>
     </RoomProvider>
   );
 }
