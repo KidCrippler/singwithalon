@@ -402,6 +402,9 @@ body {
   width: 100%;
   min-height: 60px;
   gap: 0.5rem;
+  /* Skip layout/paint of off-screen cards (ignored by browsers without support) */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
 }
 
 /* Song status colors for search view */

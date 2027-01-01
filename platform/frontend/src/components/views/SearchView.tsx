@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { memo, useState, useMemo, useCallback, useDeferredValue, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { queueApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +10,69 @@ import { QueueModal } from '../common/QueueModal';
 import { ToastContainer, useToast } from '../common/Toast';
 import { LoginView } from './LoginView';
 import type { Song } from '../../types';
+
+// Rows painted immediately when the screen opens; the rest follow in the background.
+// Comfortably more than any screen shows at once.
+const INITIAL_ROWS = 60;
+
+const NEW_SONG_MS = 90 * 24 * 60 * 60 * 1000; // 3 months
+
+interface SongRowsProps {
+  songs: Song[];
+  isRoomOwner: boolean;
+  getSongStatusClass: (songId: number) => string;
+  onView: (songId: number) => void;
+  onPresent: (songId: number) => void;
+  onQueue: (song: Song) => void;
+}
+
+/**
+ * The song cards. Memoized so an urgent render (opening the screen, a keystroke)
+ * can skip it while the full list renders at low priority - see `deferredSongs`.
+ */
+const SongRows = memo(function SongRows({
+  songs,
+  isRoomOwner,
+  getSongStatusClass,
+  onView,
+  onPresent,
+  onQueue,
+}: SongRowsProps) {
+  const isNewSong = (dateCreated?: number) =>
+    !!dateCreated && dateCreated > Date.now() - NEW_SONG_MS;
+
+  return songs.map(song => (
+    <div key={song.id} className={`song-item ${getSongStatusClass(song.id)}`}>
+      <div className="song-info" onClick={() => onView(song.id)}>
+        <span className="song-name">{song.name}</span>
+        <span className="song-artist">{song.singer}</span>
+      </div>
+      <div className="song-badges">
+        {isNewSong(song.dateCreated) && <span className="new-badge">חדש</span>}
+        {song.isPrivate && <span className="private-badge">🔒</span>}
+      </div>
+      <div className="song-actions">
+        {isRoomOwner ? (
+          <button
+            onClick={() => onPresent(song.id)}
+            className="present-btn"
+            title="הצג עכשיו"
+          >
+            ▶
+          </button>
+        ) : (
+          <button
+            onClick={() => onQueue(song)}
+            className="queue-btn"
+            title="הוסף לתור"
+          >
+            +
+          </button>
+        )}
+      </div>
+    </div>
+  ));
+});
 
 export function SearchView() {
   const { songs, isLoading, error } = useSongs();
@@ -40,13 +103,6 @@ export function SearchView() {
     }
     return '';
   }, [state.currentSongId, state.pendingSongIds, state.playedSongIds]);
-
-  // Check if a song is new (created in last 3 months)
-  const isNewSong = useCallback((dateCreated?: number): boolean => {
-    if (!dateCreated) return false;
-    const threeMonthsAgo = Date.now() - (90 * 24 * 60 * 60 * 1000); // 90 days in ms
-    return dateCreated > threeMonthsAgo;
-  }, []);
 
   // Check if a string starts with a Hebrew character
   const startsWithHebrew = (str: string): boolean => {
@@ -82,6 +138,10 @@ export function SearchView() {
     );
   }, [sortedSongs, searchTerm]);
 
+  // Building ~1,500 cards at once blocks the screen switch. Show the first ones right
+  // away and let React fill in the rest without holding up the UI.
+  const deferredSongs = useDeferredValue(filteredSongs, filteredSongs.slice(0, INITIAL_ROWS));
+
   // Update filtered count in context for Header to display
   useEffect(() => {
     setFilteredCount(filteredSongs.length);
@@ -101,19 +161,15 @@ export function SearchView() {
     return () => scrollContainer?.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleViewSong = (songId: number) => {
+  const handleViewSong = useCallback((songId: number) => {
     navigate(`/${username}/song/${songId}`);
-  };
+  }, [navigate, username]);
 
-  const handlePresentNow = (songId: number) => {
+  const handlePresentNow = useCallback((songId: number) => {
     setSearchTerm(''); // Clear search filter when presenting
     setSong(songId);
     navigate(`/${username}/playing-now`);
-  };
-
-  const handleQueueClick = (song: Song) => {
-    setQueueModalSong(song);
-  };
+  }, [navigate, username, setSearchTerm, setSong]);
 
   const handleQueueSubmit = async (requesterName: string, notes: string) => {
     if (!queueModalSong || !username) return;
@@ -209,37 +265,14 @@ export function SearchView() {
         {filteredSongs.length === 0 ? (
           <p className="no-results">לא נמצאו תוצאות</p>
         ) : (
-          filteredSongs.map(song => (
-            <div key={song.id} className={`song-item ${getSongStatusClass(song.id)}`}>
-              <div className="song-info" onClick={() => handleViewSong(song.id)}>
-                <span className="song-name">{song.name}</span>
-                <span className="song-artist">{song.singer}</span>
-              </div>
-              <div className="song-badges">
-                {isNewSong(song.dateCreated) && <span className="new-badge">חדש</span>}
-                {song.isPrivate && <span className="private-badge">🔒</span>}
-              </div>
-              <div className="song-actions">
-                {isRoomOwner ? (
-                  <button 
-                    onClick={() => handlePresentNow(song.id)}
-                    className="present-btn"
-                    title="הצג עכשיו"
-                  >
-                    ▶
-                  </button>
-                ) : (
-                  <button 
-                    onClick={() => handleQueueClick(song)}
-                    className="queue-btn"
-                    title="הוסף לתור"
-                  >
-                    +
-                  </button>
-                )}
-              </div>
-            </div>
-          ))
+          <SongRows
+            songs={deferredSongs}
+            isRoomOwner={isRoomOwner}
+            getSongStatusClass={getSongStatusClass}
+            onView={handleViewSong}
+            onPresent={handlePresentNow}
+            onQueue={setQueueModalSong}
+          />
         )}
       </div>
 
