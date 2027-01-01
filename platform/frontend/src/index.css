@@ -26,7 +26,8 @@ a:hover {
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  /* No min-height: 100vh here - with a visible address bar that is taller than the
+     screen and overrides App.css's 100dvh, leaving the page scrollable. */
 }
 
 #root {
