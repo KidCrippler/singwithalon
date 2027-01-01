@@ -2966,3 +2966,121 @@ button.playlist-position:disabled {
   color: var(--text-secondary);
   white-space: nowrap;
 }
+
+/* ============================================
+   PHONE LAYOUT
+   `.phone` is set on <html> by hooks/useIsPhone.ts - never on tablets
+   ============================================ */
+.lyrics-container.phone-chords {
+  /* `auto`, not 1: a height-limited multi-column box overflows SIDEWAYS */
+  -webkit-column-count: auto;
+  column-count: auto;
+  min-height: 0;
+  padding: 0.5rem 0.4rem 2rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  line-height: 1.25;
+}
+
+.lyrics-container.phone-chords .line-cue,
+.lyrics-container.phone-chords .line-directive,
+.lyrics-container.phone-chords .line-lyric {
+  white-space: pre-wrap;
+}
+
+.lyrics-container.phone-chords .line-chords {
+  margin-top: 0.15em;
+}
+
+.lyrics-container.phone-chords .verse-highlighted {
+  background-color: rgba(128, 0, 128, 0.12);
+  border-radius: 2px;
+}
+
+.phone-chords-gap {
+  height: 0.9em;
+}
+
+/* Clear the floating title and the floating admin controls */
+.lyrics-container.phone-chords.in-fullscreen {
+  padding-top: 40px;
+  padding-bottom: 72px;
+}
+
+.phone {
+  --header-height: 48px;
+}
+
+.phone .app-header {
+  gap: 0.25rem;
+}
+
+.phone .header-left {
+  gap: 0.25rem;
+}
+
+/* Only the microphone; the room name is the page title */
+.phone .logo {
+  width: 1.3em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.phone .header-nav {
+  gap: 0.1rem;
+}
+
+.phone .header-nav a {
+  padding: 0.4rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.phone .admin-info > span {
+  display: none;
+}
+
+/* Use the full screen, like .song-view */
+.phone .playing-now-persistent-fullscreen:not(.is-fullscreen) {
+  position: fixed;
+  top: var(--header-height);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: auto;
+}
+
+/* Title gets its own slim row, so the buttons fit in one */
+.phone .song-top-bar,
+.phone .playing-now-view .song-top-bar {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.phone .admin-controls {
+  flex-wrap: wrap;
+  justify-content: center;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.phone .mode-toggle button {
+  padding: 0.25rem 0.45rem;
+}
+
+.phone .action-buttons .present-btn,
+.phone .action-buttons .queue-btn {
+  min-width: 36px;
+}
+
+.phone .song-title-compact {
+  flex: 1 0 100%;
+  order: 1;
+  font-size: 0.8rem;
+}
+
+.phone .song-title-compact .credits-compact {
+  display: none;
+}

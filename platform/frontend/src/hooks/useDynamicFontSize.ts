@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { useIsPhone } from './useIsPhone';
 
 /**
  * Set column count with vendor prefixes for older browsers (Safari/iOS)
@@ -58,6 +59,7 @@ export function useDynamicFontSize(
     keyOffset?: number;
   }
 ) {
+  const isPhone = useIsPhone();
   const calculateOptimalLayout = useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -178,6 +180,7 @@ export function useDynamicFontSize(
       clearTimeout(timeoutId);
       window.removeEventListener('resize', handleResize);
     };
-  }, [calculateOptimalLayout, ...deps]);
+    // isPhone: unfolding a foldable swaps the phone sheet for a freshly mounted container.
+  }, [calculateOptimalLayout, isPhone, ...deps]);
 }
 

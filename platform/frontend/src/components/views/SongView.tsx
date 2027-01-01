@@ -16,7 +16,9 @@ import { FullscreenExitButton } from '../common/FullscreenExitButton';
 import { ChordsFullscreenHeader } from '../common/ChordsFullscreenHeader';
 import { LineDisplay } from '../common/LineDisplay';
 import { ChordSheetAutoFit } from './ChordSheetAutoFit';
+import { PhoneChordSheet } from './PhoneChordSheet';
 import { useChordRenderer } from '../../hooks/useChordRenderer';
+import { useIsPhone } from '../../hooks/useIsPhone';
 import type { Song, ParsedSong } from '../../types';
 
 export function SongView() {
@@ -26,6 +28,7 @@ export function SongView() {
   const { setSong } = usePlayingNow();
   const { setSearchTerm } = useSearch();
   const renderer = useChordRenderer();
+  const isPhone = useIsPhone();
   
   const [song, setSongData] = useState<Song | null>(null);
   const [lyrics, setLyrics] = useState<ParsedSong | null>(null);
@@ -279,7 +282,14 @@ export function SongView() {
             />
           )}
 
-          {renderer === 'new' ? (
+          {isPhone ? (
+            <PhoneChordSheet
+              key={id}
+              song={lyrics}
+              keyOffset={keyOffset}
+              isFullscreen={isFullscreen}
+            />
+          ) : renderer === 'new' ? (
             // New renderer owns its own box (no .lyrics-container columns to
             // fight, and not driven by useDynamicFontSize).
             <ChordSheetAutoFit song={lyrics} keyOffset={keyOffset} />

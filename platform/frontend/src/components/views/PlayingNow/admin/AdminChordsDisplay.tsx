@@ -4,6 +4,8 @@ import { ChordsFullscreenHeader } from '../../../common/ChordsFullscreenHeader';
 import { LineDisplay } from '../../../common/LineDisplay';
 import { ChordSheetAutoFit } from '../../ChordSheetAutoFit';
 import { useChordRenderer } from '../../../../hooks/useChordRenderer';
+import { useIsPhone } from '../../../../hooks/useIsPhone';
+import { PhoneChordSheet } from '../../PhoneChordSheet';
 import { TransposeControls } from '../../../TransposeControls';
 import type { ParsedLine, ParsedSong, Song } from '../../../../types';
 
@@ -54,6 +56,7 @@ export function AdminChordsDisplay({
     toggleVersesEnabled,
   } = usePlayingNow();
   const renderer = useChordRenderer();
+  const isPhone = useIsPhone();
 
   const currentVerseIndex = state.currentVerseIndex;
 
@@ -131,7 +134,16 @@ export function AdminChordsDisplay({
         </div>
       )}
 
-      {renderer === 'new' ? (
+      {isPhone ? (
+        <PhoneChordSheet
+          key={state.currentSongId}
+          song={lyrics}
+          keyOffset={state.currentKeyOffset}
+          isFullscreen={isFullscreen}
+          isLineHighlighted={showPurpleHighlight ? isLineInCurrentVerse : undefined}
+          onLineClick={showPurpleHighlight ? onLineClick : undefined}
+        />
+      ) : renderer === 'new' ? (
         // New renderer owns its own box (no .lyrics-container columns to fight,
         // and not driven by useDynamicFontSize).
         <ChordSheetAutoFit

@@ -4,6 +4,8 @@ import { ChordsFullscreenHeader } from '../../../common/ChordsFullscreenHeader';
 import { LineDisplay } from '../../../common/LineDisplay';
 import { ChordSheetAutoFit } from '../../ChordSheetAutoFit';
 import { useChordRenderer } from '../../../../hooks/useChordRenderer';
+import { useIsPhone } from '../../../../hooks/useIsPhone';
+import { PhoneChordSheet } from '../../PhoneChordSheet';
 import type { ParsedLine, ParsedSong, Song } from '../../../../types';
 
 interface IndexedLine {
@@ -34,6 +36,7 @@ export function ViewerChordsDisplay({
 }: ViewerChordsDisplayProps) {
   const { effectiveKeyOffset } = usePlayingNow();
   const renderer = useChordRenderer();
+  const isPhone = useIsPhone();
 
   return (
     <>
@@ -50,7 +53,14 @@ export function ViewerChordsDisplay({
         />
       )}
 
-      {renderer === 'new' ? (
+      {isPhone ? (
+        <PhoneChordSheet
+          key={songId}
+          song={lyrics}
+          keyOffset={effectiveKeyOffset}
+          isFullscreen={isFullscreen}
+        />
+      ) : renderer === 'new' ? (
         // New renderer owns its own box (no .lyrics-container columns to fight,
         // and not driven by useDynamicFontSize).
         <ChordSheetAutoFit song={lyrics} keyOffset={effectiveKeyOffset} />
