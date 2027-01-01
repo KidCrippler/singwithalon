@@ -238,3 +238,65 @@ export function placeChords(
 ): ChordPlacement[] {
   return STRATEGIES[font][isRtl ? 'heb' : 'eng'](ctx);
 }
+
+/**
+ * Slide chords that stick out of the column back to where they can be seen.
+ *
+ * On the reading edge the first chord is pulled fully inside the column (a few px: it is
+ * centred on the first letter). On the far edge only chords AFTER the last word move,
+ * because their exact position carries no meaning; they may come up to half a letter over
+ * it. Neighbouring chords keep their order and never get closer than `minGap` (or than
+ * they already were).
+ */
+export function keepChordsVisible(
+  placements: ChordPlacement[],
+  widths: number[],
+  opts: {
+    columnWidth: number;
+    /** How far past the column's far edge a chord is still visible. */
+    farRoom: number;
+    /** Distance from the reading edge to the end of the lyric. */
+    lyricEnd: number;
+    fontSize: number;
+    isRtl: boolean;
+  }
+): ChordPlacement[] {
+  const { columnWidth, farRoom, lyricEnd, fontSize, isRtl } = opts;
+  const minGap = fontSize * 0.3;
+
+  // Work in distance from the reading edge, so RTL and LTR are the same problem.
+  const boxes = placements
+    .map((p, i) => {
+      const left = p.anchorRight ? p.left - widths[i] : p.left;
+      const start = isRtl ? columnWidth - left - widths[i] : left;
+      return { i, start, from: start, width: widths[i] };
+    })
+    .sort((a, b) => a.start - b.start);
+  const gapAfter = (k: number) =>
+    Math.min(minGap, boxes[k + 1].from - boxes[k].from - boxes[k].width);
+
+  let limit = columnWidth + farRoom;
+  for (let k = boxes.length - 1; k >= 0; k--) {
+    const b = boxes[k];
+    const isAfterLyric = b.from >= lyricEnd - 1;
+    if (!isAfterLyric || b.start + b.width <= limit) break;
+    b.start = Math.min(b.start, Math.max(limit - b.width, lyricEnd - fontSize / 2));
+    if (k > 0) limit = b.start - gapAfter(k - 1);
+  }
+
+  let min = 0;
+  boxes.forEach((b, k) => {
+    b.start = Math.max(b.start, min);
+    if (k < boxes.length - 1) min = b.start + b.width + gapAfter(k);
+  });
+
+  const out = [...placements];
+  for (const b of boxes) {
+    const delta = b.start - b.from;
+    if (delta !== 0) {
+      const p = placements[b.i];
+      out[b.i] = { ...p, left: p.left + (isRtl ? -delta : delta) };
+    }
+  }
+  return out;
+}

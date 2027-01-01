@@ -65,6 +65,9 @@ export function ChordSheetAutoFit({
     gap: COLUMN_GAP,
   });
 
+  const isRtl = song.metadata.direction !== 'ltr';
+  const layout = fit?.layout;
+
   return (
     // Owns its own box: fills the available area (flex child of the chord screen)
     // and establishes NO CSS multi-column context of its own, so ChordSheet's
@@ -89,6 +92,14 @@ export function ChordSheetAutoFit({
           fontSize={fit.fontSize}
           columnGap={COLUMN_GAP}
           font="proportional"
+          chordFarRoom={layout?.farRoom}
+          style={
+            layout && {
+              columnGap: layout.columnGap,
+              paddingRight: isRtl ? layout.padLead : layout.padFar,
+              paddingLeft: isRtl ? layout.padFar : layout.padLead,
+            }
+          }
           isLineHighlighted={isLineHighlighted}
           onLineClick={onLineClick}
         />

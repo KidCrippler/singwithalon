@@ -8,9 +8,11 @@ import {
 } from 'react';
 import { transposeChordLine } from '../../services/transpose';
 import { formatChordLineForDisplay } from '../../services/chordDisplay';
+import { measureChord } from '../../utils/autoFitAnalytic';
 import type { ParsedLine, ParsedSong } from '../../types';
 import {
   deriveContext,
+  keepChordsVisible,
   placeChords,
   tokenizeChordLine,
   type ChordPlacement,
@@ -98,12 +100,15 @@ function ChordLyricLine({
   keyOffset,
   isRtl,
   font,
+  farRoom,
 }: {
   chordLine: ParsedLine;
   lyricLine: ParsedLine;
   keyOffset: number;
   isRtl: boolean;
   font: FontMode;
+  /** See ChordSheetProps.chordFarRoom. */
+  farRoom?: number;
 }) {
   const transformed = formatChordLineForDisplay(
     transposeChordLine(chordLine.raw || chordLine.text, keyOffset)
@@ -152,7 +157,27 @@ function ChordLyricLine({
         .sort((a, b) => a.left - b.left);
 
       const ctx = deriveContext(measured, tokens, transformed.length);
-      setPlacements(ctx ? placeChords(ctx, font, isRtl) : []);
+      const placed = ctx ? placeChords(ctx, font, isRtl) : [];
+      if (farRoom === undefined) {
+        setPlacements(placed);
+        return;
+      }
+      const fontSize = parseFloat(getComputedStyle(wrap).fontSize);
+      setPlacements(
+        keepChordsVisible(
+          placed,
+          placed.map((p) => measureChord(p.text, fontSize, font)),
+          {
+            columnWidth: wrapBox.width,
+            farRoom,
+            lyricEnd: isRtl
+              ? wrapBox.width - measured[0].left
+              : measured[measured.length - 1].right,
+            fontSize,
+            isRtl,
+          }
+        )
+      );
     };
 
     measure();
@@ -163,7 +188,7 @@ function ChordLyricLine({
     ro.observe(wrap);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lyric, transformed, keyOffset, font, isRtl]);
+  }, [lyric, transformed, keyOffset, font, isRtl, farRoom]);
 
   return (
     // NOTE: the vertical box of each line type (this margin + the chord layer
@@ -276,7 +301,8 @@ function StandaloneChordLine({
       children.push(
         <span
           key={`g${i}`}
-          style={{ display: 'inline-block', width: `${gap * COL_CH}ch` }}
+          // A row too wide for its column squeezes these gaps rather than losing a chord.
+          style={{ width: `${gap * COL_CH}ch`, minWidth: i === 0 ? 0 : '0.35em' }}
         />
       );
     }
@@ -301,7 +327,11 @@ function StandaloneChordLine({
         // Chords keep source order (LTR), but the row hugs the column's reading
         // edge (right in an RTL song), matching the reference.
         direction: 'ltr',
-        textAlign: isRtl ? 'right' : 'left',
+        // Flex so the gaps can shrink; anything still too wide overflows on the far side
+        // (with text-align it went right and cut the FIRST chord in RTL).
+        display: 'flex',
+        alignItems: 'baseline',
+        justifyContent: isRtl ? 'flex-end' : 'flex-start',
         whiteSpace: 'nowrap',
         lineHeight: 1.15,
         minHeight: '1.15em',
@@ -401,7 +431,8 @@ function renderLines(
   isRtl: boolean,
   font: FontMode,
   isLineHighlighted?: (lineIndex: number) => boolean,
-  onLineClick?: (lineIndex: number) => void
+  onLineClick?: (lineIndex: number) => void,
+  chordFarRoom?: number
 ) {
   const out: ReactNode[] = [];
 
@@ -442,6 +473,7 @@ function renderLines(
               keyOffset={keyOffset}
               isRtl={isRtl}
               font={font}
+              farRoom={chordFarRoom}
             />,
             i
           )
@@ -508,6 +540,11 @@ export interface ChordSheetProps {
    * (Heebo) or 'mono' (Cousine monospace, the classic songbook look).
    */
   font?: FontMode;
+  /**
+   * When set, chords that would be cut off are slid back into view: on the reading edge
+   * into the column, on the far edge to at most this many px past it.
+   */
+  chordFarRoom?: number;
   /** Optional style overrides merged onto the outer container. */
   style?: CSSProperties;
   /**
@@ -534,6 +571,7 @@ export function ChordSheet({
   columnGap = 40,
   fontSize = 20,
   font = 'proportional',
+  chordFarRoom,
   style,
   isLineHighlighted,
   onLineClick,
@@ -541,8 +579,8 @@ export function ChordSheet({
   const isRtl = song.metadata.direction !== 'ltr';
 
   const body = useMemo<ReactNode>(
-    () => renderLines(song.lines, keyOffset, isRtl, font, isLineHighlighted, onLineClick),
-    [song.lines, keyOffset, isRtl, font, isLineHighlighted, onLineClick]
+    () => renderLines(song.lines, keyOffset, isRtl, font, isLineHighlighted, onLineClick, chordFarRoom),
+    [song.lines, keyOffset, isRtl, font, isLineHighlighted, onLineClick, chordFarRoom]
   );
 
   // An explicit column count wins over flow-to-fit `columnWidth`.

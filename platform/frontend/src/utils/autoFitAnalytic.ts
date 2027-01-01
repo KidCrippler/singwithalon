@@ -82,6 +82,11 @@ function getCtx(): CanvasRenderingContext2D | null {
   return _ctx;
 }
 
+/** Rendered width (px) of a chord label in ChordSheet. */
+export function measureChord(text: string, fontSize: number, font: FontMode): number {
+  return measureText(text, fontSize * CHORD_EM, FONT_FAMILY[font], 700);
+}
+
 /** Measure a single string's rendered width in px for the given font params. */
 function measureText(
   text: string,
@@ -125,6 +130,8 @@ interface Block {
    * Undefined for non-paired blocks.
    */
   paired?: { transformed: string; lyric: string };
+  /** For a chord row with no lyric beneath: the transformed chord line. */
+  standalone?: string;
 }
 
 // Measure widths once at a reference size; `measureText` width is linear in px,
@@ -170,6 +177,7 @@ function walkBlocks(
         blocks.push({
           heightEm: LINE_HEIGHT_EM.chords,
           lyricWidthAtRef: chordWidth(line),
+          standalone: chordText(line, keyOffset),
         });
       }
       continue;
@@ -212,6 +220,8 @@ interface ChordOverhang {
   right: number;
   /** How far the leftmost chord sticks out past the column's left edge. */
   left: number;
+  /** Rendered width of the lyric itself. */
+  lyricWidth: number;
 }
 
 /**
@@ -238,9 +248,11 @@ function chordOverhangPx(
   fontSize: number,
   font: FontMode,
   isRtl: boolean,
-  family: string
+  family: string,
+  /** Use the renderer's widened leading spaces. Off in the fit, to keep its font sizes. */
+  widenIndent = false
 ): ChordOverhang {
-  const none = { right: 0, left: 0 };
+  const none = { right: 0, left: 0, lyricWidth: 0 };
   if (!block.paired) return none;
   const { transformed, lyric } = block.paired;
   if (lyric.length === 0) return none;
@@ -249,11 +261,17 @@ function chordOverhangPx(
   // char in its own <span>, which suppresses cross-char kerning - measuring char
   // by char (not the whole substring) matches that, in VISUAL order. For RTL the
   // visual order is the logical string reversed.
-  const visual = isRtl ? [...lyric].reverse() : [...lyric];
+  const chars = [...lyric];
+  const indent = widenIndent && font === 'proportional' ? lyric.length - lyric.trimStart().length : 0;
+  const widths = chars.map((ch, i) =>
+    i < indent ? LEADING_SPACE_EM * fontSize : measureText(ch, fontSize, family, 400)
+  );
+  const visual = isRtl ? chars.reverse() : chars;
+  if (isRtl) widths.reverse();
   const measured: MeasuredGlyph[] = [];
   let x = 0;
-  for (const ch of visual) {
-    const w = measureText(ch, fontSize, family, 400);
+  for (const [i, ch] of visual.entries()) {
+    const w = widths[i];
     measured.push({ left: x, right: x + w, isSpace: ch.trim() === '' });
     x += w;
   }
@@ -270,7 +288,7 @@ function chordOverhangPx(
 
   const tokens = tokenizeChordLine(transformed);
   const ctx = deriveContext(measured, tokens, transformed.length);
-  if (!ctx) return none;
+  if (!ctx) return { ...none, lyricWidth: lyricTotalW };
   const placements = placeChords(ctx, font, isRtl);
 
   // Each chord's box spans its text width. For left-anchored placements that's
@@ -287,11 +305,12 @@ function chordOverhangPx(
     maxRight = Math.max(maxRight, boxRight);
     minLeft = Math.min(minLeft, boxLeft);
   }
-  if (!isFinite(maxRight)) return none;
+  if (!isFinite(maxRight)) return { ...none, lyricWidth: lyricTotalW };
 
   return {
     right: Math.max(0, maxRight - columnWidth),
     left: Math.max(0, -minLeft),
+    lyricWidth: lyricTotalW,
   };
 }
 
@@ -320,7 +339,7 @@ function predictedSheetOverhang(
     if (o.right > maxRight) maxRight = o.right;
     if (o.left > maxLeft) maxLeft = o.left;
   }
-  return { right: maxRight, left: maxLeft };
+  return { right: maxRight, left: maxLeft, lyricWidth: 0 };
 }
 
 /**
@@ -419,9 +438,113 @@ export interface AutoFitInput {
 // loosens/tightens in lockstep with what the rendered component actually does.
 const HFIT_PX = 2;
 
+/** Horizontal placement of the columns inside the viewport, in px. */
+export interface SheetLayout {
+  /** Padding on the reading edge (right in RTL, left in LTR). */
+  padLead: number;
+  padFar: number;
+  columnGap: number;
+  /** How far past its column's far edge a chord stays visible. */
+  farRoom: number;
+}
+
 export interface AutoFitResult {
   columns: number;
   fontSize: number;
+  /** Pass to the sheet so edge chords aren't cut off by the screen edge. */
+  layout?: SheetLayout;
+}
+
+// Must match LEADING_SPACE_EM / COL_CH in ChordSheet.tsx.
+const LEADING_SPACE_EM = 0.6;
+const COL_CH = 0.9;
+
+/** Preferred gap between the screen edge and the first chord. */
+const EDGE_MARGIN = 8;
+/** Space kept between a chord sticking out of its column and the next column. */
+const CHORD_CLEARANCE = 4;
+
+/**
+ * Position the columns AFTER the font was chosen, so that nothing is cut by the screen
+ * edge. The fit lets a chord overhang its column by up to a whole gap; between columns
+ * that's empty space, but past the outer column it's off screen. The room comes from
+ * unused width and the column gaps, never from the font size or the column count.
+ *
+ * `reach` - how far the widest content (incl. overhanging chords) extends
+ * `text`  - column width the lines need in order not to wrap or squeeze
+ */
+export function placeColumns(input: {
+  width: number;
+  columns: number;
+  gap: number;
+  reach: number;
+  text: number;
+}): SheetLayout {
+  const { width, columns, gap } = input;
+  const fittedWidth = (width - (columns - 1) * gap) / columns;
+  const text = Math.min(input.text, fittedWidth);
+  const reach = Math.max(input.reach, text);
+
+  if (columns === 1) {
+    const padLead = Math.min(EDGE_MARGIN, width - text);
+    return { padLead, padFar: 0, columnGap: gap, farRoom: 0 };
+  }
+
+  // Keep the original column spacing unless the last column would run off the far edge.
+  const usable = width - EDGE_MARGIN;
+  const pitch = Math.max(
+    // Tightest case: every column, including the last, gets the same room for chords.
+    usable / columns,
+    Math.min(fittedWidth + gap, (usable - reach) / (columns - 1))
+  );
+  const columnGap = pitch - text;
+  const padFar = usable - (columns - 1) * pitch - text;
+  return {
+    padLead: EDGE_MARGIN,
+    padFar,
+    columnGap,
+    farRoom: Math.max(0, Math.min(columnGap - CHORD_CLEARANCE, padFar)),
+  };
+}
+
+/** Rendered width of a standalone chord row (mirrors StandaloneChordLine). */
+function standaloneRowPx(transformed: string, fontSize: number, family: string): number {
+  const cell = measureText('0', fontSize, family, 400) * COL_CH;
+  let width = 0;
+  let prevEnd = 0;
+  tokenizeChordLine(transformed).forEach((t, i) => {
+    width += Math.max(i === 0 ? 0 : 1, t.col - prevEnd) * cell;
+    width += measureText(t.text, fontSize * CHORD_EM, family, 700);
+    prevEnd = t.col + t.text.length;
+  });
+  return width;
+}
+
+/** Real horizontal extents of the whole song at the chosen font size. */
+function sheetExtents(
+  blocks: Block[],
+  columnWidth: number,
+  fontSize: number,
+  font: FontMode,
+  isRtl: boolean,
+  family: string
+): { reach: number; text: number } {
+  let reach = 0;
+  let text = 0;
+  for (const b of blocks) {
+    if (b.standalone !== undefined) {
+      text = Math.max(text, standaloneRowPx(b.standalone, fontSize, family));
+      continue;
+    }
+    text = Math.max(text, (b.lyricWidthAtRef * fontSize) / REF_PX);
+    if (!b.paired) continue;
+    const o = chordOverhangPx(b, columnWidth, fontSize, font, isRtl, family, true);
+    text = Math.max(text, o.lyricWidth);
+    const far = isRtl ? o.left : o.right;
+    if (far > 0) reach = Math.max(reach, columnWidth + far);
+  }
+  // Slack so that sub-pixel rounding can't wrap the longest lyric.
+  return { reach, text: Math.ceil(text) + HFIT_PX };
 }
 
 /**
@@ -505,5 +628,12 @@ export function computeAutoFit(input: AutoFitInput): AutoFitResult {
     }
   }
 
-  return { columns: bestCols, fontSize: bestFont };
+  const columnWidth = (availW - (bestCols - 1) * gap) / bestCols;
+  const layout = placeColumns({
+    width: availW,
+    columns: bestCols,
+    gap,
+    ...sheetExtents(blocks, columnWidth, bestFont, font, isRtl, family),
+  });
+  return { columns: bestCols, fontSize: bestFont, layout };
 }
