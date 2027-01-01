@@ -4,6 +4,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcrypt';
 import { config } from '../config.js';
+import { groupAndOrderQueue } from '../services/queueOrder.js';
 import type { Admin, QueueEntry, PlayingState, Session, GroupedQueue, Song, Playlist, PlaylistEntry, StoredSongEntry } from '../types/index.js';
 
 // Parse a playlists.song_ids JSON string into normalized entries. Tolerant of
@@ -385,35 +386,7 @@ export const queueQueries = {
   },
 
   async getGrouped(adminId: number): Promise<GroupedQueue[]> {
-    const entries = await this.getAll(adminId);
-    const groups = new Map<string, GroupedQueue>();
-
-    for (const entry of entries) {
-      const key = `${entry.requester_name}|${entry.session_id}`;
-      if (!groups.has(key)) {
-        groups.set(key, {
-          requesterName: entry.requester_name,
-          sessionId: entry.session_id,
-          entries: [],
-          firstRequestTime: entry.created_at,
-        });
-      }
-      groups.get(key)!.entries.push(entry);
-    }
-
-    // Sort groups by first request time, then sort entries within groups
-    return Array.from(groups.values())
-      .sort((a, b) => new Date(a.firstRequestTime).getTime() - new Date(b.firstRequestTime).getTime())
-      .map(group => ({
-        ...group,
-        entries: group.entries.sort((a, b) => {
-          // Pending first, then by created_at
-          if (a.status !== b.status) {
-            return a.status === 'pending' ? -1 : 1;
-          }
-          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-        }),
-      }));
+    return groupAndOrderQueue(await this.getAll(adminId));
   },
 
   async countBySession(adminId: number, sessionId: string): Promise<number> {

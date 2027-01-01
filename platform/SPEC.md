@@ -231,7 +231,9 @@ All URLs are scoped to a specific room identified by the admin's username:
 - **Real-time Updates**: Queue updates automatically via WebSocket when viewers add/remove songs
 - **Display**:
   - Grouped by requester (name + session ID combination)
-  - Groups sorted by first request timestamp (earliest first)
+  - Groups are ordered like a real line - sing one song, then go to the back:
+    - Requesters with waiting songs first, by the later of their last played song and their oldest waiting request (earliest first)
+    - Requesters whose songs were all played last (most recently played first)
   - Within each group: FIFO order
   - Clear visual separation between groups with requester name as group header
 - **Song Entry Display**:
