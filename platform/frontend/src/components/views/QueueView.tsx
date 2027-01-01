@@ -124,97 +124,93 @@ export function QueueView() {
     );
   }
 
-  return (
-    <div className="queue-view">
-      <div className="queue-header">
-        <h1>📋 תור הבקשות</h1>
-        {queue.length > 0 && (
-          <button 
-            onClick={handleTruncateQueue}
-            className="truncate-btn"
-            title="רוקן את כל התור"
+  // Requests still waiting come first; people whose songs were all played move to the end
+  const isWaiting = (group: GroupedQueue) => group.entries.some(e => e.status === 'pending');
+  const waitingGroups = queue.filter(isWaiting);
+  const doneGroups = queue.filter(group => !isWaiting(group));
+  const pendingCount = queue.reduce(
+    (total, group) => total + group.entries.filter(e => e.status === 'pending').length, 0);
+
+  const renderGroup = (group: GroupedQueue) => (
+    <div key={`${group.sessionId}-${group.requesterName}`} className="queue-group">
+      <div className="group-header">
+        <span className="requester-name">{group.requesterName}</span>
+        {/* With a single song, the song's own ✕ does the same */}
+        {group.entries.length > 1 && (
+          <button
+            onClick={() => handleDeleteGroup(group.sessionId, group.requesterName)}
+            className="delete-group-btn"
+            title="מחק את כל השירים של מבקש זה"
           >
-            🗑️ רוקן תור
+            מחק {group.entries.length} שירים
           </button>
         )}
       </div>
-      
+      <div className="group-entries">
+        {group.entries.map(entry => (
+          <div key={entry.id} className={`queue-entry ${entry.status}`}>
+            {entry.status === 'played' && <span className="played-badge" aria-label="בוצע">✓</span>}
+            <div className="entry-info">
+              <span className="song-name">{entry.songName}</span>
+              <span className="song-artist">{entry.songArtist}</span>
+              {entry.notes && (
+                <span className="entry-notes">💬 {entry.notes}</span>
+              )}
+            </div>
+            <div className="entry-actions">
+              <button onClick={() => handlePresent(entry.id)} className="present-btn">
+                {entry.status === 'played' ? 'הצג שוב' : '▶ הצג'}
+              </button>
+              <button
+                onClick={() => handleDeleteEntry(entry.id)}
+                className="delete-entry-btn"
+                title="מחק שיר זה"
+                aria-label="מחק שיר זה"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="queue-view">
+      <div className="queue-header">
+        <h1>תור הבקשות</h1>
+        {queue.length > 0 && (
+          <>
+            <span className="queue-summary">
+              {pendingCount === 0 ? 'אין שירים ממתינים'
+                : pendingCount === 1 ? 'שיר אחד ממתין'
+                : `${pendingCount} שירים ממתינים`}
+            </span>
+            <button
+              onClick={handleTruncateQueue}
+              className="truncate-btn"
+              title="רוקן את כל התור"
+            >
+              רוקן תור
+            </button>
+          </>
+        )}
+      </div>
+
       {queue.length === 0 ? (
         <div className="empty-queue">
           <p>אין בקשות בתור</p>
         </div>
       ) : (
         <div className="queue-groups">
-          {queue.map((group, groupIndex) => (
-            <div key={`${group.sessionId}-${groupIndex}`} className="queue-group">
-              <div className="group-header">
-                <div className="group-info">
-                  <span className="requester-name">{group.requesterName}</span>
-                  <span className="request-count">{group.entries.length} שירים</span>
-                </div>
-                <button 
-                  onClick={() => handleDeleteGroup(group.sessionId, group.requesterName)}
-                  className="delete-group-btn"
-                  title="מחק את כל השירים של מבקש זה"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="group-entries">
-                {group.entries.map(entry => (
-                  <div 
-                    key={entry.id} 
-                    className={`queue-entry ${entry.status} ${entry.notes ? 'has-notes' : ''}`}
-                  >
-                    <div className="entry-info">
-                      <span className="song-name">{entry.songName}</span>
-                      <span className="song-artist">{entry.songArtist}</span>
-                      {entry.notes && (
-                        <span className="entry-notes">💬 {entry.notes}</span>
-                      )}
-                    </div>
-                    <div className="entry-actions">
-                      {entry.status === 'pending' && (
-                        <>
-                          <button 
-                            onClick={() => handlePresent(entry.id)}
-                            className="present-btn"
-                          >
-                            ▶ הצג
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteEntry(entry.id)}
-                            className="delete-entry-btn"
-                            title="מחק שיר זה"
-                          >
-                            ✕
-                          </button>
-                        </>
-                      )}
-                      {entry.status === 'played' && (
-                        <>
-                          <span className="played-badge">✓ בוצע</span>
-                          <button
-                            onClick={() => handlePresent(entry.id)}
-                            className="present-btn"
-                          >
-                            ▶ הצג
-                          </button>
-                          <button
-                            onClick={() => handleDeleteEntry(entry.id)}
-                            className="delete-entry-btn"
-                            title="מחק שיר זה"
-                          >
-                            ✕
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+          {waitingGroups.map(renderGroup)}
+          {doneGroups.length > 0 && (
+            <>
+              <h2 className="queue-done-title">בוצעו</h2>
+              {doneGroups.map(renderGroup)}
+            </>
+          )}
         </div>
       )}
     </div>

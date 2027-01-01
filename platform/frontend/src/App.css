@@ -1767,30 +1767,40 @@ body {
 
 .queue-header {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
 }
 
 .queue-view h1 {
-  margin: 0;
-  text-align: center;
+  font-size: 1.4rem;
 }
 
-.truncate-btn {
-  padding: 0.5rem 1rem;
-  background: var(--error-color);
-  color: white;
+.queue-summary {
+  color: var(--text-secondary);
+}
+
+/* Destructive and rarely needed, so it stays out of the way */
+.truncate-btn,
+.delete-group-btn {
+  min-height: 40px;
+  padding: 0 0.75rem;
+  background: none;
+  color: var(--error-color);
   border: none;
   border-radius: 6px;
   cursor: pointer;
   font-size: 0.875rem;
-  transition: all 0.2s;
 }
 
-.truncate-btn:hover {
-  background: #c82333;
+.truncate-btn {
+  margin-inline-start: auto;
+  border: 1px solid var(--border-color);
+}
+
+.truncate-btn:hover,
+.delete-group-btn:hover {
+  background: #ffebee;
 }
 
 .empty-queue {
@@ -1810,50 +1820,6 @@ body {
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid var(--border-color);
-}
-
-.group-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem 1rem;
-  background: var(--secondary-color);
-  border-bottom: 1px solid var(--border-color);
-}
-
-.group-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.requester-name {
-  font-weight: 600;
-}
-
-.request-count {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.delete-group-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
-  border: 1px solid var(--border-color);
-  background: white;
-  color: var(--error-color);
-  cursor: pointer;
-  font-size: 0.875rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.delete-group-btn:hover {
-  background: var(--error-color);
-  color: white;
-  border-color: var(--error-color);
 }
 
 .group-entries {
@@ -1931,6 +1897,120 @@ body {
 .played-badge {
   color: var(--success-color);
   font-size: 0.875rem;
+}
+
+/* Admin queue: waiting songs are large, played ones shrink to a thin line.
+   Scoped, because the viewer's "my picks" page uses the same entry classes. */
+.queue-view .queue-groups {
+  gap: 1rem;
+}
+
+.group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  padding-inline-end: 0.25rem;
+  background: #eaf2fb;
+}
+
+.requester-name {
+  font-weight: 600;
+}
+
+.queue-view .queue-entry {
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+}
+
+.queue-view .queue-entry .entry-info {
+  min-width: 0;
+}
+
+.queue-view .queue-entry.pending .song-name {
+  white-space: normal;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.queue-view .queue-entry.pending .song-artist {
+  font-size: 0.95rem;
+}
+
+.queue-view .entry-notes {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+  font-size: 0.95rem;
+  font-style: normal;
+  color: #8a5a00;
+}
+
+.queue-view .present-btn {
+  height: 48px;
+  padding: 0 1.25rem;
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.queue-view .delete-entry-btn {
+  width: 48px;
+  height: 48px;
+  font-size: 1rem;
+}
+
+.queue-view .queue-entry.played {
+  opacity: 1;
+  padding-top: 0.15rem;
+  padding-bottom: 0.15rem;
+}
+
+.queue-view .queue-entry.played .entry-info {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.queue-view .queue-entry.played .song-name {
+  font-weight: 400;
+}
+
+.queue-view .queue-entry.played .entry-notes {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.85rem;
+  color: inherit;
+}
+
+.queue-view .queue-entry.played .present-btn {
+  height: 40px;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  background: none;
+  color: var(--primary-dark);
+}
+
+.queue-view .queue-entry.played .delete-entry-btn {
+  height: 40px;
+  border-color: transparent;
+  background: none;
+}
+
+.queue-done-title {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.queue-done-title ~ .queue-group .group-header {
+  min-height: 40px;
+  background: none;
 }
 
 /* My Picks View (Viewer) */
