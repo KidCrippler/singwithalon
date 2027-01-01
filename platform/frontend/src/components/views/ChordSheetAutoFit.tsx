@@ -76,6 +76,7 @@ export function ChordSheetAutoFit({
     // flows the whole sheet into a fraction of the box.)
     <div
       ref={ref}
+      className="chord-sheet-autofit"
       style={{
         flex: 1,
         minHeight: 0,

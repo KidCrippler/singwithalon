@@ -1337,6 +1337,11 @@ body {
   padding-top: 40px; /* Space for compact header */
 }
 
+/* Same for the new renderer. A margin, not padding: it measures its height from its top. */
+.is-fullscreen .chord-sheet-autofit {
+  margin-top: 40px;
+}
+
 /* Admin controls in fullscreen - subtle overlay */
 .admin-controls-fullscreen {
   position: fixed;
