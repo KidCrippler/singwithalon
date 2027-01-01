@@ -755,6 +755,7 @@ body {
   padding: 0.5rem;
   font-family: 'Heebo', -apple-system, BlinkMacSystemFont, sans-serif;
   white-space: pre-wrap;
+  overflow: hidden; /* Fallback for browsers without `clip` */
   overflow: clip;
   touch-action: manipulation;
 

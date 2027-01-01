@@ -16,7 +16,7 @@
  * since these characters look similar and users may type either one.
  */
 export function formatChordLineForDisplay(line: string): string {
-  return line.replaceAll('o', '°').replaceAll('º', '°');
+  return line.replace(/[oº]/g, '°');
 }
 
 /**

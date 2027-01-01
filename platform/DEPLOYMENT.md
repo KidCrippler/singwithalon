@@ -347,6 +347,20 @@ curl -I https://new.yousing.live
 2. Both frontend and backend must use HTTPS
 3. Check browser console for cookie warnings
 
+### Old Tablets Show a Security Warning, Then Nothing Works
+
+**Symptom**: An old tablet shows a certificate warning. After accepting it the page opens, but no songs load
+
+**Likely cause**: Vercel and Railway use Let's Encrypt certificates, which chain up to "ISRG Root X1". Android before 7.1.1 (and iOS before 10) doesn't include that root. Accepting the warning only covers the frontend's domain; requests to the backend's domain are blocked with no prompt.
+
+**Confirm**: On the tablet, open `https://<backend-domain>/api/health` and accept the warning there too, then reload the app. If it now works, this is the cause.
+
+**Fix** (any one):
+1. On the tablet: update Android, install the "ISRG Root X1" certificate from [letsencrypt.org/certificates](https://letsencrypt.org/certificates/), or use a Firefox version that still supports it (Firefox ships its own root list)
+2. For all tablets: serve both the frontend and backend domains with a certificate from an authority that old devices trust
+
+Also check that the tablet's date is correct - a wrong date causes the same warning.
+
 ### Database Connection Issues (Turso)
 
 **Symptom**: Backend fails to start, logs show database connection errors
