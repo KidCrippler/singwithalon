@@ -193,7 +193,11 @@ export function SearchView() {
           />
           <button 
             className="search-clear-btn"
-            onClick={() => setSearchTerm('')}
+            onClick={() => {
+              setSearchTerm('');
+              // Must run inside the tap itself, or tablets won't open the keyboard.
+              searchInputRef.current?.focus();
+            }}
             title="נקה חיפוש"
           >
             נקה <span className="clear-icon">✕</span>
