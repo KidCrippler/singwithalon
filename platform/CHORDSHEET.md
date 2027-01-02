@@ -244,6 +244,9 @@ and the component draws exactly that:
 - Spaces between chords carry timing (`G   Em      D`: the Em lasts two bars). In chord-only
   lines, and among chords past the last word, a gap at least twice the usual one of its line or
   neighbours stays longer in proportion (`paceOf`, `freeGap`). Smaller differences are evened.
+- Blank lines separate verses, so they must be seen: 1em high, or less (down to 0.5em) when
+  that would cost more than 5% of the font size or break another line (`chooseBlank`). A
+  column with unused height gives it to its blank lines, up to 1.2em each (`growBlank`).
 - A line is broken only if the song gets at least 10% bigger (18% for two), or to avoid being
   over 5% smaller than the `new` display.
 - A column of one or two lines is avoided only when that costs 2% or less and breaks no

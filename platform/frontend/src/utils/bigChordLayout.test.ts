@@ -136,7 +136,7 @@ describe('layoutSong', () => {
       columns.forEach((column) => {
         let h = 0;
         column.blocks.forEach(({ block, rows }) => {
-          if (!rows) h += ROW_EM[block.type as 'empty'];
+          if (!rows) h += block.type === 'empty' ? column.blankEm : ROW_EM[block.type as 'lyric'];
           rows?.forEach((row) => {
             h += ROW_EM[row.kind];
             chordCount += row.chords.length;
@@ -149,6 +149,26 @@ describe('layoutSong', () => {
       expect(chordCount).toBe(9 * 7);
       expect(words).toBe('somewordsthataresungherenowandashorterline'.repeat(9));
     }
+  });
+
+  it('makes blank lines easy to see, using height that is spare', () => {
+    const blank = { type: 'empty', text: '' } as ParsedLine;
+    const roomy = song([...verse, blank, ...verse]);
+    expect(layoutSong(roomy, 0, { width: 788, height: 1240 }, 0, measure)!.columns[0].blankEm).toBe(1.2);
+    layoutSong(long, 0, { width: 788, height: 1240 }, 0, measure)!.columns.forEach((c) => {
+      expect(c.blankEm).toBeGreaterThanOrEqual(0.5);
+      expect(c.blankEm).toBeLessThanOrEqual(1.2);
+      expect(c.blocks[c.blocks.length - 1].block.type).not.toBe('empty');
+    });
+  });
+
+  it('shrinks blank lines rather than the song when they are many', () => {
+    const blank = { type: 'empty', text: '' } as ParsedLine;
+    const sparse = song(Array.from({ length: 30 }, () => [lyric('la la'), blank]).flat());
+    const box = { width: 90, height: 1000 };
+    const layout = layoutSong(sparse, 0, box, 0, measure)!;
+    expect(layout.columns[0].blankEm).toBeLessThan(0.7);
+    expect(layout.fontSize).toBeGreaterThan((0.9 * box.height) / (30 * 1.2 + 29 * 0.5));
   });
 
   it('keeps a skipped bar in the finished layout', () => {

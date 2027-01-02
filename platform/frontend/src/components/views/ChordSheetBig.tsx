@@ -198,7 +198,7 @@ function Columns({
           )}
           {column.blocks.map(({ block, rows, texts }) => {
             if (block.type === 'empty') {
-              return <div key={block.lineIndex} style={{ height: `${ROW_EM.empty}em` }} />;
+              return <div key={block.lineIndex} style={{ height: `${column.blankEm}em` }} />;
             }
             // Like the other displays, section titles and cues don't take part in verses.
             const inVerse = block.type === 'rows' || block.type === 'lyric';

@@ -27,7 +27,15 @@ import { foldChordLine } from './foldChordLines';
 export type Measure = (text: string, weight: number) => number;
 
 /** Row heights in em. ChordSheetBig sets them explicitly, so they can't drift. */
-export const ROW_EM = { pair: 2, chords: 1.1, lyric: 1.2, directive: 1.5, cue: 1.3, empty: 0.5 };
+export const ROW_EM = { pair: 2, chords: 1.1, lyric: 1.2, directive: 1.5, cue: 1.3 };
+/**
+ * Height in em of a blank line, which separates verses and has to be seen: the first of
+ * these that keeps the font within BLANK_COST of what the last one allows.
+ */
+const BLANK_EM = [1, 0.85, 0.7, 0.5];
+const BLANK_COST = 0.05;
+/** Blank lines grow up to this when their column has height to spare. */
+const BLANK_MAX = 1.2;
 /** Chord size relative to the lyric. */
 export const CHORD_EM = 0.8;
 export const WEIGHT = { chord: 700, lyric: 400, directive: 700, cue: 600 };
@@ -87,6 +95,8 @@ export interface SheetBlock {
 
 export interface SheetColumn {
   w: number;
+  /** Height in em of this column's blank lines. */
+  blankEm: number;
   blocks: { block: SheetBlock; rows?: SheetRow[]; texts?: string[] }[];
 }
 
@@ -393,7 +403,7 @@ export function buildBlocks(song: ParsedSong, key: number, measure: Measure): Sh
       });
       i++; // the lyric is part of this block
     } else if (line.type === 'empty' || !line.text.trim()) {
-      out.push({ type: 'empty', lineIndex: i, h: ROW_EM.empty, w: 0 });
+      out.push({ type: 'empty', lineIndex: i, h: BLANK_EM[0], w: 0 });
     } else {
       const text = line.text.trimEnd();
       const weight = WEIGHT[line.type];
@@ -653,6 +663,69 @@ function alignColumn(column: SheetColumn): void {
 const nonEmpty = (blocks: SheetBlock[], s: Span) =>
   blocks.slice(s.from, s.to).filter((b) => b.type !== 'empty').length;
 
+interface Arranged {
+  fit: Fit;
+  spans: Span[];
+}
+
+/** Font and columns for blocks whose heights are settled. */
+function arrange(
+  blocks: SheetBlock[],
+  box: { width: number; height: number },
+  floor: number
+): Arranged | null {
+  const fit = chooseFit(blocks, box.width, box.height, floor, 1);
+  if (!fit) return null;
+  const spans = tidyColumns(blocks, fit, box.width, box.height);
+
+  // A column with only a line or two looks odd: avoid it when that is practically free.
+  if (spans.length > 1 && spans.some((s) => nonEmpty(blocks, s) < 3)) {
+    const other = chooseFit(blocks, box.width, box.height, floor, 3);
+    if (other && other.font >= fit.font * 0.98 && other.folded.size <= fit.folded.size) {
+      return { fit: other, spans: tidyColumns(blocks, other, box.width, box.height) };
+    }
+  }
+  return { fit, spans };
+}
+
+/** The tallest blank lines that don't cost much size or break another line. See BLANK_EM. */
+function chooseBlank(
+  blocks: SheetBlock[],
+  box: { width: number; height: number },
+  floor: number
+): (Arranged & { blankEm: number }) | null {
+  const at = (blankEm: number) => {
+    const sized = blocks.map((b) => (b.type === 'empty' ? { ...b, h: blankEm } : b));
+    const arranged = arrange(sized, box, floor);
+    return arranged && { ...arranged, blankEm };
+  };
+  const least = at(BLANK_EM[BLANK_EM.length - 1]);
+  if (!least || !blocks.some((b) => b.type === 'empty')) return least;
+  for (const blankEm of BLANK_EM.slice(0, -1)) {
+    const taller = at(blankEm);
+    if (
+      taller &&
+      taller.fit.font >= least.fit.font * (1 - BLANK_COST) &&
+      taller.fit.folded.size <= least.fit.folded.size
+    ) {
+      return taller;
+    }
+  }
+  return least;
+}
+
+/** Shares a column's unused height among its blank lines, up to BLANK_MAX each. */
+function growBlank(blocks: SheetBlock[], span: Span, fit: Fit, blankEm: number, maxH: number) {
+  let used = 0;
+  let blanks = 0;
+  for (let i = span.from; i < span.to; i++) {
+    if (blocks[i].type === 'empty') blanks++;
+    else used += fit.folded.has(i) ? blocks[i].folded!.h : blocks[i].h;
+  }
+  if (!blanks) return blankEm;
+  return Math.max(blankEm, Math.min(BLANK_MAX, (maxH - used) / blanks));
+}
+
 /**
  * Lay out a song in a `width` x `height` px box. `floor` is the font of the display this
  * replaces. Returns null when nothing fits even at the smallest font.
@@ -667,22 +740,19 @@ export function layoutSong(
   const blocks = buildBlocks(song, key, measure);
   if (!blocks.length) return { fontSize: 20, columns: [], brokenLyrics: 0 };
 
-  let fit = chooseFit(blocks, box.width, box.height, floor, 1);
-  if (!fit) return null;
-  let spans = tidyColumns(blocks, fit, box.width, box.height);
-
-  // A column with only a line or two looks odd: avoid it when that is practically free.
-  if (spans.length > 1 && spans.some((s) => nonEmpty(blocks, s) < 3)) {
-    const other = chooseFit(blocks, box.width, box.height, floor, 3);
-    if (other && other.font >= fit.font * 0.98 && other.folded.size <= fit.folded.size) {
-      fit = other;
-      spans = tidyColumns(blocks, other, box.width, box.height);
-    }
-  }
+  const chosen = chooseBlank(blocks, box, floor);
+  if (!chosen) return null;
+  const { fit, spans, blankEm } = chosen;
 
   let brokenLyrics = 0;
-  const columns = spans.map((span): SheetColumn => {
-    const column: SheetColumn = { w: span.w, blocks: [] };
+  const columns = spans.map(({ from, to, w }): SheetColumn => {
+    const span = { from, to, w };
+    while (blocks[span.to - 1].type === 'empty') span.to--; // separates nothing down there
+    const column: SheetColumn = {
+      w: span.w,
+      blankEm: growBlank(blocks, span, fit, blankEm, box.height / fit.font),
+      blocks: [],
+    };
     for (let i = span.from; i < span.to; i++) {
       const block = blocks[i];
       const folded = fit.folded.has(i) ? block.folded : undefined;
