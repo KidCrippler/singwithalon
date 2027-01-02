@@ -12,6 +12,16 @@ if (typeof crypto !== 'undefined' && !crypto.randomUUID) {
   };
 }
 
+// Chrome < 66, Firefox < 61
+if (!String.prototype.trimStart) {
+  String.prototype.trimStart = function () {
+    return this.replace(/^\s+/, '');
+  };
+  String.prototype.trimEnd = function () {
+    return this.replace(/\s+$/, '');
+  };
+}
+
 // Safari < 13.1. Reports once on observe, then on window resize - which is when our
 // full-screen containers change size.
 if (typeof window.ResizeObserver === 'undefined') {

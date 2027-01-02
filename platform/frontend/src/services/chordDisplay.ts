@@ -10,13 +10,13 @@
  * Converts 'o' and 'º' to '°' for diminished chords (more elegant notation).
  * 
  * In chord lines, 'o' only appears as the diminished marker (e.g., Fo7, Bo),
- * so a simple character replacement is sufficient.
+ * except inside inline directives like {Piano}, which are left as written.
  * 
  * Note: We also normalize 'º' (U+00BA masculine ordinal indicator) to '°' (U+00B0 degree sign)
  * since these characters look similar and users may type either one.
  */
 export function formatChordLineForDisplay(line: string): string {
-  return line.replace(/[oº]/g, '°');
+  return line.replace(/\{[^}]+\}|[oº]/g, (m) => (m[0] === '{' ? m : '°'));
 }
 
 /**

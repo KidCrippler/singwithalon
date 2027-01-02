@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react';
 // ---------------------------------------------------------------------------
 // Per-CLIENT chord-renderer choice (this browser/tablet only), persisted in
 // localStorage - NOT a per-room setting, so it needs no backend. 'classic' is
-// the old inline LineDisplay renderer; 'new' is the aligned <ChordSheet />.
+// the old inline LineDisplay renderer; 'new' is the aligned <ChordSheet />; 'big' is
+// <ChordSheetBig />, which fits the song on a tablet screen at the largest font it can.
 // Default 'classic' so nothing changes until a user opts in from the header menu.
 //
 // A module-level store + useSyncExternalStore keeps every mounted screen in the
@@ -11,13 +12,21 @@ import { useSyncExternalStore } from 'react';
 // would leave the other screens stale until re-mount).
 // ---------------------------------------------------------------------------
 
-export type ChordRenderer = 'classic' | 'new';
+/** The choices, in menu order. */
+export const CHORD_RENDERERS = [
+  { value: 'classic', label: 'רגילה' },
+  { value: 'new', label: 'חדשה' },
+  { value: 'big', label: 'גדולה' },
+] as const;
+
+export type ChordRenderer = (typeof CHORD_RENDERERS)[number]['value'];
 
 const STORAGE_KEY = 'chordRenderer';
 
 function read(): ChordRenderer {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'new' ? 'new' : 'classic';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return CHORD_RENDERERS.find((r) => r.value === stored)?.value ?? 'classic';
   } catch {
     return 'classic';
   }

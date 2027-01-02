@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { TransposeControls } from '../TransposeControls';
-import { LineDisplay } from '../common/LineDisplay';
-import { groupIntoSections } from '../../utils/songDisplay';
-import { useDynamicFontSize } from '../../hooks/useDynamicFontSize';
+import { SandboxSheet } from './SandboxSheet';
+import { TabletFrame } from './SandboxTablet';
+import { CHORD_RENDERERS, type ChordRenderer } from '../../hooks/useChordRenderer';
 import { getRandomBackground, preloadBackgrounds } from '../../utils/backgrounds';
-import type { ParsedSong, ParsedLine } from '../../types';
+import type { ParsedSong } from '../../types';
 import './SandboxView.css';
 
 // Preload backgrounds on component load
@@ -101,10 +101,12 @@ export function SandboxView() {
   const [error, setError] = useState<string | null>(null);
   const [currentBackground, setCurrentBackground] = useState(() => getRandomBackground());
   const [isExpanded, setIsExpanded] = useState(false);
+  // Local to the sandbox: trying a style here doesn't change the real chord screen.
+  const [renderer, setRenderer] = useState<ChordRenderer>('classic');
+  const [tabletSize, setTabletSize] = useState(false);
   
   // Refs
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const previewContainerRef = useRef<HTMLDivElement>(null);
   const [editorScrollTop, setEditorScrollTop] = useState(0);
   
   // Parse function
@@ -297,15 +299,6 @@ export function SandboxView() {
     setHighlightedLine(parsedIndex);
   };
   
-  // Group lines for display
-  const sections = useMemo(() => {
-    if (!parsedSong) return [];
-    return groupIntoSections(parsedSong.lines, displayMode === 'chords');
-  }, [parsedSong, displayMode]);
-  
-  // Dynamic font sizing
-  useDynamicFontSize(previewContainerRef, [sections, displayMode, isExpanded]);
-  
   // Mobile blocker
   if (isMobile) {
     return (
@@ -340,20 +333,8 @@ export function SandboxView() {
     setEditorDirectionState(newDirection);
   }, [editorDirection, rawText, processTextForRtl, stripRlm]);
   
-  // Build flat line list with original indices for highlighting
-  const flatLinesWithIndices: { line: ParsedLine; originalIndex: number }[] = [];
-  let lineCounter = 0;
-  for (const line of parsedSong?.lines || []) {
-    if (displayMode === 'lyrics' && (line.type === 'directive' || line.type === 'chords')) {
-      lineCounter++;
-      continue;
-    }
-    if (line.type !== 'empty') {
-      flatLinesWithIndices.push({ line, originalIndex: lineCounter });
-    }
-    lineCounter++;
-  }
-  
+  const sheet = { displayMode, keyOffset, renderer, highlightedLine, background: currentBackground };
+
   // Preview panel content
   const PreviewPanel = (
     <div className={`sandbox-preview ${isExpanded ? 'expanded' : ''}`}>
@@ -383,44 +364,15 @@ export function SandboxView() {
         <div className="preview-empty">
           <span>התחל לכתוב כדי לראות תצוגה מקדימה</span>
         </div>
+      ) : tabletSize ? (
+        <TabletFrame sheet={{ ...sheet, song: parsedSong }} onLineClick={handlePreviewLineClick} />
       ) : (
-        <div 
-          className={`sandbox-preview-container ${isRtl ? 'rtl' : 'ltr'}`}
-          style={displayMode === 'lyrics' && currentBackground ? 
-            { '--viewer-bg': `url('${currentBackground}')` } as React.CSSProperties : 
-            undefined
-          }
-        >
-          {/* Lyrics/chords container */}
-          <div 
-            ref={previewContainerRef}
-            className={`lyrics-container ${displayMode} ${isRtl ? 'rtl' : 'ltr'}`}
-          >
-            {sections.map((section, sectionIndex) => (
-              <div key={sectionIndex} className="lyrics-section">
-                {section.map((line, lineIndex) => {
-                  // Find original index for this line
-                  const flatEntry = flatLinesWithIndices.find(f => f.line === line);
-                  const originalIndex = flatEntry?.originalIndex ?? -1;
-                  const isHighlighted = highlightedLine === originalIndex;
-
-                  return (
-                    <LineDisplay
-                      key={lineIndex}
-                      line={line}
-                      showChords={displayMode === 'chords'}
-                      lineIndex={originalIndex}
-                      keyOffset={keyOffset}
-                      onClick={originalIndex >= 0 ? handlePreviewLineClick : undefined}
-                      isHighlighted={isHighlighted}
-                      highlightClassName="sandbox-highlighted"
-                    />
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </div>
+        <SandboxSheet
+          {...sheet}
+          song={parsedSong}
+          onLineClick={handlePreviewLineClick}
+          sizeKey={isExpanded}
+        />
       )}
     </div>
   );
@@ -495,6 +447,29 @@ export function SandboxView() {
             </button>
           </div>
           
+          {displayMode === 'chords' && (
+            <div className="mode-toggle" title="תצוגת אקורדים">
+              {CHORD_RENDERERS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  className={renderer === value ? 'active' : ''}
+                  onClick={() => setRenderer(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button
+            onClick={() => setTabletSize(!tabletSize)}
+            className={`toolbar-btn tablet-btn ${tabletSize ? 'active' : ''}`}
+            title="תצוגה בגודל טאבלט"
+            aria-pressed={tabletSize}
+          >
+            📱 טאבלט
+          </button>
+
           <TransposeControls
             currentOffset={keyOffset}
             adminOffset={0}

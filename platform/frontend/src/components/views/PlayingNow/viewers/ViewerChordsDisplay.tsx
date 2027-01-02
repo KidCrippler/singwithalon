@@ -3,6 +3,7 @@ import { FullscreenExitButton } from '../../../common/FullscreenExitButton';
 import { ChordsFullscreenHeader } from '../../../common/ChordsFullscreenHeader';
 import { LineDisplay } from '../../../common/LineDisplay';
 import { ChordSheetAutoFit } from '../../ChordSheetAutoFit';
+import { ChordSheetBig } from '../../ChordSheetBig';
 import { useChordRenderer } from '../../../../hooks/useChordRenderer';
 import { useIsPhone } from '../../../../hooks/useIsPhone';
 import { PhoneChordSheet } from '../../PhoneChordSheet';
@@ -64,6 +65,8 @@ export function ViewerChordsDisplay({
         // New renderer owns its own box (no .lyrics-container columns to fight,
         // and not driven by useDynamicFontSize).
         <ChordSheetAutoFit song={lyrics} keyOffset={effectiveKeyOffset} />
+      ) : renderer === 'big' ? (
+        <ChordSheetBig song={lyrics} keyOffset={effectiveKeyOffset} />
       ) : (
         <div
           key={`chords-inner-${songId}`}

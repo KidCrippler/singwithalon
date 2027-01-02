@@ -40,7 +40,13 @@ A development tool for composing and previewing chord sheets in real-time. The s
 ### Toolbar Controls
 1. **Swap Button (🔄):** Toggle panel positions (left ↔ right)
 2. **Display Mode Toggle:** Switch between Chords and Lyrics-only modes
-3. **Transpose Controls:** `[ ▼ ] 0 [ ▲ ]` for key offset (-6 to +6)
+3. **Chord Style:** the app's chord displays - רגילה (classic, monospace), חדשה, גדולה. Only
+   changes the preview, not the choice saved for the real chord screen.
+4. **Tablet Size (📱 טאבלט):** shows the song as the app's fullscreen screen on an upright
+   800×1280 tablet, scaled down to fit the panel (the scale is shown in the corner). It is an
+   iframe of that size (`/tools/sandbox/tablet`), because the displays size themselves from
+   the window. Use it to judge size and looks; hide the editor to see it larger.
+5. **Transpose Controls:** `[ ▼ ] 0 [ ▲ ]` for key offset (-6 to +6)
 
 ---
 
@@ -126,8 +132,10 @@ This endpoint reuses the existing `parseSongMarkup` function from `routes/songs.
 frontend/src/
 ├── components/
 │   └── views/
-│       └── SandboxView.tsx       # Main sandbox component
-├── App.tsx                       # Add /tools/sandbox route
+│       ├── SandboxView.tsx       # Main sandbox component
+│       ├── SandboxSheet.tsx      # The rendered song, in any display style
+│       └── SandboxTablet.tsx     # Tablet-size frame, and the page inside it
+├── App.tsx                       # /tools/sandbox and /tools/sandbox/tablet routes
 ```
 
 ### Component Structure

@@ -54,8 +54,10 @@ components/views/
   ChordSheet.tsx          the renderer (production component)
   chordPlacement.ts       SHARED geometry: glyphs -> chord x-positions
   PlaygroundView.tsx      dev harness: controls + song fetch + debug overlay
+  ChordSheetBig.tsx       the separate 'big' display (see its section below)
 utils/
   autoFitAnalytic.ts      auto-fit engine: canvas/analytic, no DOM (computeAutoFit)
+  bigChordLayout.ts       layout engine of the 'big' display (layoutSong)
 hooks/
   useAutoFitAnalytic.ts   React wrapper around the analytic engine
   useAutoFitOffscreen.ts  auto-fit via hidden real renders (ground truth)
@@ -155,6 +157,9 @@ aligned block:
   instrumental). Nothing to measure, so chords are laid out in source order spaced
   by their column gaps (`COL_CH` per source space).
 
+  In both, an inline `{directive}` inside a chord line is drawn green and without braces
+  (`chordLabel`). Placement and auto-fit still measure it as written.
+
 - **`PlainLyricLine` / `DirectiveLine` (`{}`, green) / `CueLine` (`[]`, red)** —
   single styled rows in their natural reading direction.
 
@@ -217,6 +222,32 @@ The two calculators are tuned to flip at the same boundaries: shared `TOL`/
 `HFIT_PX = 2` px slack, the same "overhang > gap" chord rule, the same
 columns-loop. When they disagree, the offscreen hook is right and the analytic
 one is the bug.
+
+---
+
+## The 'big' display — `ChordSheetBig` + `bigChordLayout`
+
+A third choice in the header menu (`useChordRenderer`: `classic` / `new` / `big`, per device,
+`classic` by default). Same goal, whole song on one tablet screen without scrolling, but tuned
+for the largest font on an upright tablet. Phones always use `PhoneChordSheet`.
+
+It doesn't use CSS columns or `chordPlacement`. The engine computes every position in `em`,
+and the component draws exactly that:
+
+- Each column is as wide as its own widest line. Uneven columns are fine: size wins.
+- Chords above words sit on their letter. Chords past the last word and blank indents are
+  squeezed. Hyphens keep their place, with one space on each side.
+- Positions come from the line as written; chord names are transposed one by one, and widths
+  are measured in the played key. So `Am` → `Bbm` never glues two chords together.
+- Neighbouring chord-only lines share a grid: same column in the file = same position on
+  screen. This is what keeps solos lined up without a monospace font.
+- A line is broken only if the song gets at least 10% bigger (18% for two), or to avoid being
+  over 5% smaller than the `new` display.
+- A column of one or two lines is avoided only when that costs 2% or less and breaks no
+  additional line.
+
+If a layout fails, it falls back to `ChordSheetAutoFit`. Try it in `/tools/sandbox`, which has
+a tablet-size switch.
 
 ---
 

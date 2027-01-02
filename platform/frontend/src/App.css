@@ -197,6 +197,21 @@ body {
   white-space: nowrap;
 }
 
+.admin-menu-dropdown .chord-renderer-choice {
+  cursor: default;
+}
+
+.admin-menu-dropdown .chord-renderer-choice label {
+  display: block;
+  padding: 0.75rem 0.75rem 0;
+  cursor: pointer;
+}
+
+.admin-menu-dropdown .chord-renderer-choice input {
+  margin: 0 0 0 0.5rem;
+  vertical-align: middle;
+}
+
 .admin-menu-dropdown .menu-item:hover:not(:disabled) {
   background: var(--hover-bg);
 }
@@ -967,6 +982,13 @@ body {
      overflow goes right and cuts the FIRST chord. */
   display: flex;
   justify-content: flex-end;
+}
+
+/* The server sends Hebrew directives inside RTL chord lines with their letters reversed, to
+   be drawn strictly left to right. The override above doesn't reach into flex items, so it is
+   repeated here. Only for directives: Hebrew in parentheses arrives with its letters in order. */
+.rtl .line-chords .directive {
+  unicode-bidi: bidi-override;
 }
 
 /* {} Directives - Green, shown in chords mode only */

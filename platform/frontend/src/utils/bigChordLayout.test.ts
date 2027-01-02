@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import type { ParsedLine, ParsedSong } from '../types';
+import { buildBlocks, layoutSong, ROW_EM, type Measure, type SheetRow } from './bigChordLayout';
+
+// Every character is half an em wide, except that spaces are half of that.
+const measure: Measure = (text) =>
+  [...text].reduce((sum, ch) => sum + (ch === ' ' ? 0.25 : 0.5), 0);
+
+const chords = (raw: string): ParsedLine => ({ type: 'chords', text: raw, raw });
+const lyric = (text: string): ParsedLine => ({ type: 'lyric', text });
+const song = (lines: ParsedLine[], direction: 'rtl' | 'ltr' = 'ltr'): ParsedSong => ({
+  metadata: { title: '', artist: '', credits: '', direction },
+  lines,
+});
+const firstRow = (lines: ParsedLine[], dir: 'rtl' | 'ltr' = 'ltr', key = 0): SheetRow =>
+  buildBlocks(song(lines, dir), key, measure)[0].rows![0];
+const gaps = (row: SheetRow) =>
+  row.chords.slice(1).map((c, i) => +(c.x - row.chords[i].x - row.chords[i].w).toFixed(3));
+
+describe('chords above a lyric', () => {
+  it('puts a chord where its letter starts (LTR)', () => {
+    const row = firstRow([chords('C     G'), lyric('hello again')]);
+    expect(row.chords.map((c) => [c.text, c.x])).toEqual([['C', 0], ['G', 2.75]]);
+  });
+
+  it('counts from the right edge in RTL', () => {
+    const row = firstRow([chords('   F   Dm'), lyric('אבגד הוזח')], 'rtl');
+    // Dm ends at the edge, F ends five characters in: over the second word.
+    expect(row.chords.map((c) => [c.text, c.x])).toEqual([['Dm', 0], ['F', 2.25]]);
+  });
+
+  it('transposing changes names, not positions', () => {
+    const lines = [chords('C     G'), lyric('hello again')];
+    const row = firstRow(lines, 'ltr', 1);
+    expect(row.chords.map((c) => c.x)).toEqual(firstRow(lines).chords.map((c) => c.x));
+    expect(row.chords.map((c) => c.text)).not.toEqual(['C', 'G']);
+  });
+
+  it('never lets chords touch, in any key', () => {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      for (let key = -6; key <= 6; key++) {
+        const row = firstRow([chords('Am C F G  A - E x 4'), lyric('abc def')], dir, key);
+        expect(row.chords.map((c) => c.text)).toHaveLength(9);
+        gaps(row).forEach((gap) => expect(gap).toBeGreaterThanOrEqual(0.2));
+      }
+    }
+  });
+
+  it('pulls in chords written far after the last word', () => {
+    const near = firstRow([chords('C            G'), lyric('hello')]);
+    const far = firstRow([chords('C                              G'), lyric('hello')]);
+    expect(far.w).toBe(near.w);
+  });
+});
+
+describe('chord-only lines', () => {
+  it('lines up chords written in the same column', () => {
+    const blocks = buildBlocks(
+      song([chords('Am    Dm   G   C'), chords('F     E7   G   C'), chords('C#m7  D    G')]),
+      0,
+      measure
+    );
+    const xs = blocks.map((b) => b.rows![0].chords.map((c) => c.x));
+    expect(xs[1]).toEqual(xs[0]);
+    expect(xs[2]).toEqual(xs[0].slice(0, 3));
+  });
+
+  it('keeps one space on both sides of a hyphen', () => {
+    expect(gaps(firstRow([chords('A   -   B - C')]))).toEqual([0.2, 0.2, 0.2, 0.2]);
+  });
+});
+
+describe('layoutSong', () => {
+  const verse = [
+    chords('C         G        Am       F'),
+    lyric('some words that are sung here now'),
+    chords('C     G      C'),
+    lyric('and a shorter line'),
+  ];
+  const long = song(Array.from({ length: 9 }, () => [...verse, { type: 'empty', text: '' } as ParsedLine]).flat());
+
+  it('fits the box and loses nothing, whatever the box', () => {
+    for (const [width, height] of [[788, 1240], [1268, 740], [600, 900], [350, 600]]) {
+      const layout = layoutSong(long, 0, { width, height }, 0, measure)!;
+      const { fontSize, columns } = layout;
+      const used = columns.reduce((sum, c) => sum + c.w, 0) + columns.length - 1;
+      expect(used * fontSize).toBeLessThanOrEqual(width);
+      let chordCount = 0;
+      let words = '';
+      columns.forEach((column) => {
+        let h = 0;
+        column.blocks.forEach(({ block, rows }) => {
+          if (!rows) h += ROW_EM[block.type as 'empty'];
+          rows?.forEach((row) => {
+            h += ROW_EM[row.kind];
+            chordCount += row.chords.length;
+            words += row.lyric.replace(/ /g, '');
+            expect(row.w).toBeLessThanOrEqual(column.w + 1e-6);
+          });
+        });
+        expect(h * fontSize).toBeLessThanOrEqual(height);
+      });
+      expect(chordCount).toBe(9 * 7);
+      expect(words).toBe('somewordsthataresungherenowandashorterline'.repeat(9));
+    }
+  });
+
+  it('copes with a song that has no lines', () => {
+    expect(layoutSong(song([]), 0, { width: 788, height: 1240 }, 0, measure)!.columns).toEqual([]);
+  });
+
+  it('breaks no line when that gains little', () => {
+    const short = song([chords('C   G'), lyric('one two three'), chords('C   G'), lyric('four five six')]);
+    expect(layoutSong(short, 0, { width: 788, height: 1240 }, 0, measure)!.brokenLyrics).toBe(0);
+  });
+});

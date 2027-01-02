@@ -3,6 +3,7 @@ import { FullscreenExitButton } from '../../../common/FullscreenExitButton';
 import { ChordsFullscreenHeader } from '../../../common/ChordsFullscreenHeader';
 import { LineDisplay } from '../../../common/LineDisplay';
 import { ChordSheetAutoFit } from '../../ChordSheetAutoFit';
+import { ChordSheetBig } from '../../ChordSheetBig';
 import { useChordRenderer } from '../../../../hooks/useChordRenderer';
 import { useIsPhone } from '../../../../hooks/useIsPhone';
 import { PhoneChordSheet } from '../../PhoneChordSheet';
@@ -154,6 +155,13 @@ export function AdminChordsDisplay({
               ? (lineIndex) => isLineInCurrentVerse(lineIndex)
               : undefined
           }
+          onLineClick={showPurpleHighlight ? onLineClick : undefined}
+        />
+      ) : renderer === 'big' ? (
+        <ChordSheetBig
+          song={lyrics}
+          keyOffset={state.currentKeyOffset}
+          isLineHighlighted={showPurpleHighlight ? isLineInCurrentVerse : undefined}
           onLineClick={showPurpleHighlight ? onLineClick : undefined}
         />
       ) : (

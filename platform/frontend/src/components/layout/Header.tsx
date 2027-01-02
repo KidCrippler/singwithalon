@@ -8,20 +8,26 @@ import { useQueue } from '../../context/QueueContext';
 import { useRoom } from '../../context/RoomContext';
 import { useSongs } from '../../context/SongsContext';
 import { useToast } from '../common/Toast';
-import { useChordRenderer, setChordRenderer } from '../../hooks/useChordRenderer';
+import { CHORD_RENDERERS, useChordRenderer, setChordRenderer } from '../../hooks/useChordRenderer';
 
-/** Per-client renderer toggle, shared by the owner and viewer header menus. */
+/** Per-client choice of chord display, shared by the owner and viewer header menus. */
 function ChordRendererMenuItem() {
   const renderer = useChordRenderer();
   return (
-    <label className="menu-item">
-      <input
-        type="checkbox"
-        checked={renderer === 'new'}
-        onChange={(e) => setChordRenderer(e.target.checked ? 'new' : 'classic')}
-      />
-      🎼 תצוגת אקורדים חדשה
-    </label>
+    <div className="menu-item chord-renderer-choice" role="radiogroup" aria-label="תצוגת אקורדים">
+      🎼 תצוגת אקורדים
+      {CHORD_RENDERERS.map(({ value, label }) => (
+        <label key={value}>
+          <input
+            type="radio"
+            name="chord-renderer"
+            checked={renderer === value}
+            onChange={() => setChordRenderer(value)}
+          />
+          {label}
+        </label>
+      ))}
+    </div>
   );
 }
 

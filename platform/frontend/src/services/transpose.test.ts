@@ -356,6 +356,10 @@ describe('formatOffset', () => {
 // =============================================================================
 
 describe('formatChordLineForDisplay', () => {
+  it('leaves inline directives as written', () => {
+    expect(formatChordLineForDisplay('Bo7 {Piano} Fº  {Harmonica solo}')).toBe('B°7 {Piano} F°  {Harmonica solo}');
+  });
+
   it('converts o to ° in diminished chords', () => {
     expect(formatChordLineForDisplay('Fo7')).toBe('F°7');
     expect(formatChordLineForDisplay('Bo7')).toBe('B°7');

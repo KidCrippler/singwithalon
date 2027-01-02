@@ -83,6 +83,24 @@ const LYRIC_FONT: Record<FontMode, string> = {
 const CHORD_FONT = LYRIC_FONT;
 
 /**
+ * How to draw one token of a chord line. An inline {directive} loses its braces and gets the
+ * directive color. Only the drawing differs: placement and auto-fit still see the token as
+ * written, so this can't change a font size.
+ */
+function chordLabel(text: string, isRtl: boolean): { text: string; style: CSSProperties } {
+  if (!/^\{[^}]+\}$/.test(text)) return { text, style: { color: COLORS.chord } };
+  return {
+    text: text.slice(1, -1),
+    style: {
+      color: COLORS.directive,
+      // The server sends Hebrew directives inside RTL chord lines with their letters
+      // reversed, to be drawn strictly left to right (see reverseChordLineForRtl).
+      unicodeBidi: isRtl ? 'bidi-override' : undefined,
+    },
+  };
+}
+
+/**
  * A paired chords+lyric block - the shared DRIVER for all four placement
  * strategies.
  *
@@ -215,27 +233,30 @@ function ChordLyricLine({
           line-height = 0.96em); the small remainder is the gap down to the lyric.
           If CHORD_FONT_SIZE changes, retune this and LINE_HEIGHT_EM.chordLyric. */}
       <div style={{ position: 'relative', height: '0.97em', direction: 'ltr' }}>
-        {placements.map((p, i) => (
-          <span
-            key={i}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: `${p.left}px`,
-              // RTL placements anchor by the chord's RIGHT edge (so its last
-              // char lands on the target lyric column): translateX(-100%) shifts
-              // the span left by its own width, putting its right edge at `left`.
-              transform: p.anchorRight ? 'translateX(-100%)' : undefined,
-              fontFamily: CHORD_FONT[font],
-              fontSize: CHORD_FONT_SIZE,
-              fontWeight: 700,
-              color: COLORS.chord,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {p.text}
-          </span>
-        ))}
+        {placements.map((p, i) => {
+          const label = chordLabel(p.text, isRtl);
+          return (
+            <span
+              key={i}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: `${p.left}px`,
+                // RTL placements anchor by the chord's RIGHT edge (so its last
+                // char lands on the target lyric column): translateX(-100%) shifts
+                // the span left by its own width, putting its right edge at `left`.
+                transform: p.anchorRight ? 'translateX(-100%)' : undefined,
+                fontFamily: CHORD_FONT[font],
+                fontSize: CHORD_FONT_SIZE,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                ...label.style,
+              }}
+            >
+              {label.text}
+            </span>
+          );
+        })}
       </div>
       {/* lyric layer (measured) - natural direction, one span per char */}
       <div
@@ -306,6 +327,7 @@ function StandaloneChordLine({
         />
       );
     }
+    const label = chordLabel(tokens[i].text, isRtl);
     children.push(
       <span
         key={`c${i}`}
@@ -313,10 +335,10 @@ function StandaloneChordLine({
           fontFamily: CHORD_FONT[font],
           fontSize: CHORD_FONT_SIZE,
           fontWeight: 700,
-          color: COLORS.chord,
+          ...label.style,
         }}
       >
-        {tokens[i].text}
+        {label.text}
       </span>
     );
   }

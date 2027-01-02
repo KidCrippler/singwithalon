@@ -376,6 +376,49 @@
   background-color: rgba(74, 144, 217, 0.25) !important;
 }
 
+/* Chord styles other than the classic one draw their own clickable lines */
+.sandbox-preview-container .chord-sheet-autofit {
+  cursor: pointer;
+}
+
+.sandbox-toolbar .tablet-btn {
+  width: auto;
+  padding: 0 0.75rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* Tablet-size preview: a real page of that size, scaled down to fit the panel */
+.sandbox-tablet-area {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #d5d8dc;
+}
+
+.sandbox-tablet-area iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: none;
+  background: white;
+  transform-origin: 0 0;
+  box-shadow: 0 0 0 10px #222;
+}
+
+.sandbox-tablet-note {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font-size: 0.75rem;
+  color: #555;
+}
+
+.sandbox-tablet-page {
+  height: 100vh;
+}
+
 /* Editor panel */
 .sandbox-editor {
   flex: 1;
