@@ -53,6 +53,15 @@ describe('chords above a lyric', () => {
   });
 });
 
+describe('chords after the last word', () => {
+  it('keeps phrases apart', () => {
+    const row = firstRow([chords('       G  C      G  C'), lyric('hello')]);
+    const [inside, between, last] = gaps(row);
+    expect(last).toBe(inside);
+    expect(between).toBeGreaterThan(inside * 2);
+  });
+});
+
 describe('chord-only lines', () => {
   it('lines up chords written in the same column', () => {
     const blocks = buildBlocks(
@@ -63,6 +72,43 @@ describe('chord-only lines', () => {
     const xs = blocks.map((b) => b.rows![0].chords.map((c) => c.x));
     expect(xs[1]).toEqual(xs[0]);
     expect(xs[2]).toEqual(xs[0].slice(0, 3));
+  });
+
+  it('keeps a skipped bar visible on a line of its own', () => {
+    const [normal, skipped] = gaps(firstRow([chords('G   Em      D')]));
+    expect(skipped).toBeGreaterThan(normal * 2);
+  });
+
+  it('keeps a skipped bar above the chord it lasts through', () => {
+    const [full, held] = buildBlocks(
+      song([chords('G   D   C   D'), chords('G   Em      D')]),
+      0,
+      measure
+    ).map((b) => b.rows![0].chords.map((c) => c.x));
+    expect(held).toEqual([full[0], full[1], full[3]]);
+  });
+
+  it('keeps phrases apart, in RTL too', () => {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const [inside, between, last] = gaps(firstRow([chords('G  C      G  C')], dir));
+      expect(last).toBe(inside);
+      expect(between).toBeGreaterThan(inside * 2);
+    }
+  });
+
+  it('keeps phrases apart next to a loosely written line', () => {
+    const blocks = buildBlocks(
+      song([chords('C      C      Dm     Dm     G    G    G'), chords('G C    G C    G C')]),
+      0,
+      measure
+    );
+    const [inside, between] = gaps(blocks[1].rows![0]);
+    expect(between).toBeGreaterThan(inside * 2);
+  });
+
+  it('does not widen evenly spaced chords, or the gap to a repeat mark', () => {
+    expect(gaps(firstRow([chords('G        D        C')]))).toEqual([0.8, 0.8]);
+    expect(gaps(firstRow([chords('G  D  C            x4')]))).toEqual([0.35, 0.35, 0.25]);
   });
 
   it('keeps one space on both sides of a hyphen', () => {
@@ -103,6 +149,13 @@ describe('layoutSong', () => {
       expect(chordCount).toBe(9 * 7);
       expect(words).toBe('somewordsthataresungherenowandashorterline'.repeat(9));
     }
+  });
+
+  it('keeps a skipped bar in the finished layout', () => {
+    const solo = song([chords('G   Em      D'), { type: 'empty', text: '' }, ...verse]);
+    const layout = layoutSong(solo, 0, { width: 788, height: 1240 }, 0, measure)!;
+    const [normal, skipped] = gaps(layout.columns[0].blocks[0].rows![0]);
+    expect(skipped).toBeGreaterThan(normal * 2);
   });
 
   it('copes with a song that has no lines', () => {

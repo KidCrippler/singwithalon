@@ -13,7 +13,8 @@ import { foldChordLine } from './foldChordLines';
 //   - Chords after the last word, and blank indents before the first one, take only the
 //     room they need. Chords above words stay above their letter.
 //   - Chord-only lines next to each other share one grid, so chords written in the same
-//     column of the song file stay lined up.
+//     column of the song file stay lined up. A gap clearly longer than the usual one (a bar
+//     with no chord change, or a pause between phrases) stays longer in proportion.
 //   - A line is broken only when that makes the whole song clearly bigger.
 //
 // Pure arithmetic in `em` (1 = the song's font size). Text widths come from an injected
@@ -59,6 +60,8 @@ export interface SheetRow {
   w: number;
   /** Chord-only rows: 2 = second half of a broken line, which has its own grid. */
   half?: 1 | 2;
+  /** Chord-only rows: see pacesOf. */
+  pace?: Pace;
 }
 
 interface Folded {
@@ -127,12 +130,59 @@ const isHyphen = (c: PlacedChord) => /^-+$/.test(c.text);
 /** "x", "4", "x4", ")": parts of a repeat mark, which read as one thing. */
 const isRepeatMark = (c: PlacedChord) => /^[x(]?\d*\)?$/i.test(c.text);
 
+const shortGap = (written: number) =>
+  written <= 1 ? 0.25 : written === 2 ? 0.35 : written <= 4 ? 0.5 : 0.8;
+
+/** Whether the written distance between two neighbours says something about timing. */
+const isTimed = (a: PlacedChord, b: PlacedChord) =>
+  ![a, b].some(
+    (c) => c.isDirective || isHyphen(c) || /^(\(?x?\d*x?\)?|\[x\d+\]|-+>|<-+)$/i.test(c.text)
+  );
+
+/** What one step from chord to chord usually takes. */
+interface Pace {
+  /** Spaces between two chords, as written. */
+  gap: number;
+  /** Width in em of one written column, at that gap. */
+  columnEm: number;
+}
+
+const median = (values: number[]) => values.sort((a, b) => a - b)[(values.length - 1) >> 1];
+
+function paceOf(rows: PlacedChord[][]): Pace | undefined {
+  const gaps: number[] = [];
+  const lengths: number[] = [];
+  const widths: number[] = [];
+  rows.forEach((row) =>
+    row.forEach((c, i) => {
+      if (!i || !isTimed(row[i - 1], c)) return;
+      gaps.push(Math.max(1, c.col - row[i - 1].end));
+      lengths.push(row[i - 1].end - row[i - 1].col);
+      widths.push(row[i - 1].w);
+    })
+  );
+  if (!gaps.length) return undefined;
+  const gap = median(gaps);
+  return { gap, columnEm: (shortGap(gap) + median(widths)) / (gap + median(lengths)) };
+}
+
+/** The pace of each line: its own, or that of the lines around it if they are tighter. */
+function pacesOf(rows: PlacedChord[][]): (Pace | undefined)[] {
+  const all = paceOf(rows);
+  return rows.map((row) => {
+    const own = paceOf([row]);
+    return own && all && own.gap <= all.gap ? own : all;
+  });
+}
+
 /** Gap between two chords that have no words under them. */
-function freeGap(a: PlacedChord, b: PlacedChord): number {
+function freeGap(a: PlacedChord, b: PlacedChord, pace?: Pace): number {
   if (isHyphen(a) || isHyphen(b)) return SPACE;
   if (isRepeatMark(a) || isRepeatMark(b)) return 0.25;
   const written = b.col - a.end;
-  return written <= 1 ? 0.25 : written === 2 ? 0.35 : written <= 4 ? 0.5 : 0.8;
+  const short = shortGap(written);
+  if (!pace || written < pace.gap * 2 || written < 3 || !isTimed(a, b)) return short;
+  return Math.max(short, shortGap(pace.gap) + (written - pace.gap) * pace.columnEm);
 }
 
 const rowEnd = (chords: PlacedChord[]) =>
@@ -172,10 +222,12 @@ function pairRow(
   const letter = letterWidths.length ? letterWidths[letterWidths.length >> 1] : 0.5;
   const lyricEnd = edges[chars.length];
 
+  const isPast = (c: PlacedChord) => c.col >= chars.length;
+  const pace = paceOf([chords.filter(isPast)]);
   chords.forEach((c, i) => {
     const prev = chords[i - 1];
-    const overWords = c.col < chars.length;
-    const min = prev ? prev.x + prev.w + (overWords ? SPACE : freeGap(prev, c)) : 0;
+    const overWords = !isPast(c);
+    const min = prev ? prev.x + prev.w + (overWords ? SPACE : freeGap(prev, c, isPast(prev) ? pace : undefined)) : 0;
     const past = c.col - chars.length;
     const wanted = overWords
       ? edges[c.col]
@@ -189,35 +241,35 @@ function pairRow(
  * One grid for neighbouring chord-only rows: chords that start in the same column of the
  * file get the same x, and everything moves as close together as the gaps allow.
  */
-function alignRows(rows: PlacedChord[][]): number[][] {
-  const before = new Map<number, [PlacedChord, PlacedChord][]>();
+function alignRows(rows: PlacedChord[][], paces: (Pace | undefined)[]): number[][] {
+  const before = new Map<number, [PlacedChord, PlacedChord, Pace | undefined][]>();
   const cols: number[] = [];
-  rows.forEach((row) =>
+  rows.forEach((row, r) =>
     row.forEach((c, i) => {
       if (!before.has(c.col)) {
         before.set(c.col, []);
         cols.push(c.col);
       }
-      if (i) before.get(c.col)!.push([row[i - 1], c]);
+      if (i) before.get(c.col)!.push([row[i - 1], c, paces[r]]);
     })
   );
   cols.sort((a, b) => a - b);
   const x = new Map<number, number>();
   cols.forEach((col, i) => {
     let at = i ? x.get(cols[i - 1])! + 0.15 : 0;
-    before.get(col)!.forEach(([a, b]) => {
-      at = Math.max(at, x.get(a.col)! + a.w + freeGap(a, b));
+    before.get(col)!.forEach(([a, b, pace]) => {
+      at = Math.max(at, x.get(a.col)! + a.w + freeGap(a, b, pace));
     });
     x.set(col, at);
   });
   return rows.map((row) => row.map((c) => x.get(c.col)!));
 }
 
-function chordRows(rows: PlacedChord[][], half?: 1 | 2): SheetRow[] {
-  const xs = alignRows(rows);
+function chordRows(rows: PlacedChord[][], paces = pacesOf(rows), half?: 1 | 2): SheetRow[] {
+  const xs = alignRows(rows, paces);
   return rows.map((row, i) => {
     const chords = row.map((c, j) => ({ ...c, x: xs[i][j] }));
-    return { kind: 'chords', chords, lyric: '', indentEm: 0, w: rowEnd(chords), half };
+    return { kind: 'chords', chords, lyric: '', indentEm: 0, w: rowEnd(chords), half, pace: paces[i] };
   });
 }
 
@@ -230,7 +282,8 @@ function chordOnlyBlocks(
   measure: Measure
 ): SheetBlock[] {
   const lines = raws.map((raw) => readChords(raw, isRtl, key, measure));
-  const whole = chordRows(lines);
+  const paces = pacesOf(lines);
+  const whole = chordRows(lines, paces);
   const widest = Math.max(...whole.map((r) => r.w));
 
   let best: { w: number; a: SheetRow[]; b: SheetRow[] } | undefined;
@@ -239,8 +292,8 @@ function chordOnlyBlocks(
   cuts.forEach((cut) => {
     if (lines.some((line) => line.some((c) => c.col < cut && c.end > cut))) return;
     if (!lines.some((line) => line.some((c) => c.col < cut))) return;
-    const a = chordRows(lines.map((line) => line.filter((c) => c.col < cut)), 1);
-    const b = chordRows(lines.map((line) => line.filter((c) => c.col >= cut)), 2);
+    const a = chordRows(lines.map((line) => line.filter((c) => c.col < cut)), paces, 1);
+    const b = chordRows(lines.map((line) => line.filter((c) => c.col >= cut)), paces, 2);
     const w = Math.max(...a.map((r) => r.w), ...b.map((r) => r.w));
     if (!best || w < best.w) best = { w, a, b };
   });
@@ -582,7 +635,7 @@ function alignColumn(column: SheetColumn): void {
   let run: SheetRow[] = [];
   const flush = () => {
     [run.filter((r) => r.half !== 2), run.filter((r) => r.half === 2)].forEach((rows) => {
-      const xs = alignRows(rows.map((r) => r.chords));
+      const xs = alignRows(rows.map((r) => r.chords), rows.map((r) => r.pace));
       const fits = rows.every(
         (r, i) => !r.chords.length || xs[i][r.chords.length - 1] + r.chords[r.chords.length - 1].w <= column.w + 1e-6
       );

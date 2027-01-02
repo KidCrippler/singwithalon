@@ -241,6 +241,9 @@ and the component draws exactly that:
   are measured in the played key. So `Am` → `Bbm` never glues two chords together.
 - Neighbouring chord-only lines share a grid: same column in the file = same position on
   screen. This is what keeps solos lined up without a monospace font.
+- Spaces between chords carry timing (`G   Em      D`: the Em lasts two bars). In chord-only
+  lines, and among chords past the last word, a gap at least twice the usual one of its line or
+  neighbours stays longer in proportion (`paceOf`, `freeGap`). Smaller differences are evened.
 - A line is broken only if the song gets at least 10% bigger (18% for two), or to avoid being
   over 5% smaller than the `new` display.
 - A column of one or two lines is avoided only when that costs 2% or less and breaks no
